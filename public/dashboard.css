@@ -41,6 +41,7 @@ table { border-collapse: collapse; width: 100%; text-align: left; }
 th, td { padding: 1rem; border-bottom: 1px solid var(--line); }
 th { color: var(--muted); font-size: .875rem; font-weight: 550; white-space: nowrap; }
 tbody tr:last-child td { border-bottom: 0; }
+tfoot th, tfoot td { border-top: 1px solid var(--line); border-bottom: 0; color: inherit; font-weight: 700; }
 td { font-variant-numeric: tabular-nums; }
 td small { display: block; margin-top: .25rem; color: var(--muted); overflow-wrap: anywhere; }
 .pool { overflow-wrap: anywhere; min-width: 9rem; }

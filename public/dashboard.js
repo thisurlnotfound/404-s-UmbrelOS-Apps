@@ -45,6 +45,35 @@ function formatShares(value) {
   return value == null ? '—' : shareCount.format(value);
 }
 
+function sumMetric(rows, field) {
+  let total = null;
+  for (const row of rows) {
+    if (Number.isFinite(row[field])) total = (total ?? 0) + row[field];
+  }
+  return total;
+}
+
+function totalsRow(...cells) {
+  const row = document.createElement('tr');
+  const label = document.createElement('th');
+  label.scope = 'row';
+  label.textContent = 'Total';
+  row.append(label, ...cells);
+  return row;
+}
+
+function formatMinerHashrate(hashrate) {
+  if (hashrate === null) return '—';
+  return hashrate < 1 && hashrate > 0
+    ? (hashrate * 1000).toFixed(0) + ' GH/s' : hashrate.toFixed(2) + ' TH/s';
+}
+
+function minerTotals(miners) {
+  return totalsRow(cell(formatMinerHashrate(sumMetric(miners, 'hashrate'))), cell(''),
+    cell(formatShares(sumMetric(miners, 'acceptedShares'))),
+    cell(formatShares(sumMetric(miners, 'rejectedShares'))), cell(''), cell(''), cell(''));
+}
+
 function formatBestShare(value) {
   if (value >= 1e12) return (value / 1e12).toFixed(2) + 'T';
   if (value >= 1e9) return (value / 1e9).toFixed(2) + 'G';
@@ -62,8 +91,7 @@ function minerRow(miner) {
   link.rel = 'noopener noreferrer';
   link.textContent = miner.name;
   identity.prepend(link);
-  const rate = miner.hashrate < 1 && miner.hashrate > 0
-    ? (miner.hashrate * 1000).toFixed(0) + ' GH/s' : miner.hashrate.toFixed(2) + ' TH/s';
+  const rate = formatMinerHashrate(miner.hashrate);
   const temperature = miner.temperature === null ? '—' : miner.temperature.toFixed(1) + ' °C';
   const pool = miner.pools.length
     ? cell(miner.pools.join(', '), miner.online ? 'Connected' : 'Last connected')
@@ -109,6 +137,7 @@ async function updateFleet() {
       } else current.replaceWith(row);
     }
     while (body.children.length > fleet.miners.length) body.lastElementChild.remove();
+    byId('miner-totals').replaceChildren(minerTotals(fleet.miners));
     byId('miner-table').hidden = fleet.miners.length === 0;
     const empty = byId('empty');
     empty.hidden = fleet.miners.length > 0;
@@ -289,6 +318,28 @@ function formatPoolHashrate(hashrate) {
   return shortHashrate.format(hashrate) + ' ' + units[unit];
 }
 
+function formatRevenue(value) {
+  return value === null ? '—' : usd.format(value);
+}
+
+function kryptexTotals(workers) {
+  const byCoin = new Map();
+  for (const worker of workers) {
+    if (!byCoin.has(worker.coin)) byCoin.set(worker.coin, []);
+    byCoin.get(worker.coin).push(worker);
+  }
+  const rates = [...byCoin].map(([coin, rows]) => {
+    const rate = formatPoolHashrate(sumMetric(rows, 'hashrate'));
+    return byCoin.size > 1 ? coin + ' ' + rate : rate;
+  });
+  const hashrate = cell(rates[0] ?? '—');
+  for (const rate of rates.slice(1)) {
+    hashrate.append(document.createElement('br'), document.createTextNode(rate));
+  }
+  return totalsRow(hashrate, cell(formatRevenue(sumMetric(workers, 'monthlyRevenueUsd'))),
+    cell(formatShares(sumMetric(workers, 'accepted'))), cell(formatShares(sumMetric(workers, 'rejected'))));
+}
+
 function renderKryptex(data) {
   if (!kryptexSettingsDirty && !kryptexSaving) kryptexAccounts.value = data.configuration;
   kryptexSave.disabled = kryptexSaving;
@@ -301,11 +352,12 @@ function renderKryptex(data) {
     const row = document.createElement('tr');
     const details = [worker.coin, worker.scheme, worker.stale ? 'Last available reading' : null].filter(Boolean);
     row.append(cell(worker.worker, details.join(' · ')), cell(formatPoolHashrate(worker.hashrate)),
-      cell(worker.monthlyRevenueUsd === null ? '—' : usd.format(worker.monthlyRevenueUsd)),
+      cell(formatRevenue(worker.monthlyRevenueUsd)),
       cell(formatShares(worker.accepted)), cell(formatShares(worker.rejected)));
     return row;
   });
   byId('kryptex-workers').replaceChildren(...rows);
+  byId('kryptex-totals').replaceChildren(kryptexTotals(data.workers));
   byId('kryptex-table').hidden = rows.length === 0;
   byId('kryptex-note').hidden = rows.length === 0;
 }
