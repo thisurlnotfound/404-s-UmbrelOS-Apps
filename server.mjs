@@ -1,10 +1,11 @@
 import { createServer } from 'node:http';
 import { lstat, readFile, unlink } from 'node:fs/promises';
 import { createFleet, discoveryTargets, openAvalonHistory, readJson } from './miners.mjs';
-import { openKryptex, parseKryptexAccounts } from './kryptex.mjs';
+import { kryptexUsdPrices, openKryptex, parseKryptexAccounts } from './kryptex.mjs';
 
 const hour = 3600;
-let market = { price: null, prices: [], quoteAt: null, historyAt: null };
+let market = { price: null, prices: [], quoteAt: null, historyAt: null,
+  pearl: { price: null, prices: [], quoteAt: null, historyAt: null } };
 
 function pairData(reply) {
   if (reply.error?.length) throw new Error(reply.error.join(', '));
@@ -21,7 +22,14 @@ async function refreshMarket(history = false) {
     if (!(price > 0 && Number.isFinite(price))) throw new Error('Invalid Bitcoin quote');
     market = { ...market, price, quoteAt: Date.now() };
   });
-  const jobs = [quote];
+  const readPearl = range => readJson(
+    'https://pool.kryptex.com/api/v1/coin/prl/price/chart?time_range=' + range, 8000).then(kryptexUsdPrices);
+  const pearlQuote = readPearl('day').then(prices => {
+    const latest = prices.filter(([timestamp]) => timestamp <= now).at(-1);
+    if (!latest) throw new Error('Kryptex returned no Pearl quote');
+    market = { ...market, pearl: { ...market.pearl, price: latest[1], quoteAt: latest[0] * 1000 } };
+  });
+  const jobs = [quote, pearlQuote];
   if (history || !market.historyAt) {
     const since = Math.floor(now / hour) * hour - 72 * hour;
     jobs.push(fetchMarket('OHLC?pair=XBTUSD&interval=60&since=' + (since - hour)).then(result => {
@@ -30,6 +38,14 @@ async function refreshMarket(history = false) {
         .sort((a, b) => a[0] - b[0]);
       if (prices.length < 2) throw new Error('Incomplete Bitcoin history');
       market = { ...market, prices, historyAt: Date.now() };
+    }));
+  }
+  if (history || !market.pearl.historyAt) {
+    const since = Math.floor(now / hour) * hour - 72 * hour;
+    jobs.push(readPearl('week').then(rows => {
+      const prices = rows.filter(([timestamp]) => timestamp >= since && timestamp <= now);
+      if (prices.length < 2) throw new Error('Incomplete Pearl price history');
+      market = { ...market, pearl: { ...market.pearl, prices, historyAt: Date.now() } };
     }));
   }
   for (const result of await Promise.allSettled(jobs)) {

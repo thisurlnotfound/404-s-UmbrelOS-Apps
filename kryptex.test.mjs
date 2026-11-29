@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { openKryptex, parseKryptexAccounts } from './kryptex.mjs';
+import { kryptexUsdPrices, openKryptex, parseKryptexAccounts } from './kryptex.mjs';
+
+test('normalizes the Kryptex chart to ordered USD prices with Unix seconds', () => {
+  assert.deepEqual(kryptexUsdPrices([
+    { timestamp: 7200000, price: 1.74 }, { timestamp: 3600000, price: 1.63 },
+    { timestamp: 7200000, price: 1.75 }, { timestamp: 10800000, price: 0 },
+  ]), [[3600, 1.63], [7200, 1.75]]);
+});
 
 test('validates and deduplicates Kryptex pool accounts', () => {
   assert.deepEqual([...parseKryptexAccounts('BTC k123\nbtc k123\nbch bitcoincash:qexample').keys()],

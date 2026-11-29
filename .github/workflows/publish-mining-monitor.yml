@@ -44,6 +44,8 @@ jobs:
             exit 1
           fi
           curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'Last 3 days'
+          curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'PRL right'
+          curl --fail --silent --show-error http://127.0.0.1:3248/api/market | grep -F '"pearl":'
           curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'Kryptex workers'
           curl --fail --silent --show-error http://127.0.0.1:3248/api/kryptex | grep -F '"workers":[]'
           curl --fail --silent --show-error -X POST -H 'X-Mining-Monitor: kryptex' --data '' \
@@ -60,5 +62,5 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/thisurlnotfound/mining-monitor:0.1.7
+          tags: ghcr.io/thisurlnotfound/mining-monitor:0.1.8
           labels: org.opencontainers.image.source=https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps

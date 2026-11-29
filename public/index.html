@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Local Bitcoin miner telemetry and a three-day BTC price chart.">
+  <meta name="description" content="Local Bitcoin miner telemetry and a three-day Bitcoin and Pearl price chart.">
   <title>Mining Monitor</title>
   <link rel="stylesheet" href="/dashboard.css">
   <script type="module" src="/dashboard.js"></script>
@@ -14,17 +14,26 @@
     <h1 class="sr-only">Mining Monitor</h1>
     <section class="market card" aria-labelledby="market-title">
       <div class="market-summary">
-        <h2 id="market-title">Bitcoin <span class="pair">BTC / USD</span></h2>
-        <p id="price" class="price">—</p>
-        <p id="market-status" class="muted" role="status">Loading Kraken price…</p>
+        <h2 id="market-title" class="sr-only">Market prices</h2>
+        <div>
+          <h3 class="coin-title bitcoin">Bitcoin <span class="pair">BTC / USD</span></h3>
+          <p id="price" class="price">—</p>
+          <p id="market-status" class="muted" role="status">Loading Kraken price…</p>
+        </div>
+        <div>
+          <h3 class="coin-title pearl">Pearl <span class="pair">PRL / USD</span></h3>
+          <p id="pearl-price" class="price">—</p>
+          <p id="pearl-status" class="muted" role="status">Loading Kryptex price…</p>
+        </div>
       </div>
       <figure>
-        <figcaption>Last 3 days <span class="muted">Hourly close</span></figcaption>
+        <figcaption>Last 3 days <span class="muted"><span class="bitcoin">BTC left</span> · <span class="pearl">PRL right</span></span></figcaption>
         <div class="plot" id="plot">
-          <canvas id="chart" tabindex="0" role="img" aria-label="Bitcoin price chart. Use the left and right arrow keys to inspect prices."></canvas>
+          <canvas id="chart" tabindex="0" role="img" aria-label="Bitcoin and Pearl USD price chart. Use the left and right arrow keys to inspect both prices."></canvas>
           <p id="chart-message">Loading price history…</p>
         </div>
         <output id="point" aria-live="polite"></output>
+        <p id="chart-status" class="muted" role="status"></p>
       </figure>
     </section>
     <section aria-labelledby="fleet-title">

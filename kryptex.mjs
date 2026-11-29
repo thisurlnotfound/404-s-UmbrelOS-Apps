@@ -26,18 +26,14 @@ function nonNegative(value) {
 }
 const shareCount = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
 
-function latestUsdPrice(points) {
-  let latest = 0;
-  let price = null;
+export function kryptexUsdPrices(points) {
+  const prices = new Map();
   for (const point of Array.isArray(points) ? points : []) {
     const timestamp = nonNegative(point?.timestamp);
     const quote = nonNegative(point?.price);
-    if (timestamp !== null && timestamp >= latest && quote > 0) {
-      latest = timestamp;
-      price = quote;
-    }
+    if (timestamp > 0 && quote > 0) prices.set(timestamp / 1000, quote);
   }
-  return price;
+  return [...prices].sort(([a], [b]) => a - b);
 }
 
 async function readWorkers(account, request) {
@@ -90,7 +86,7 @@ export async function openKryptex(path, probe = readJson) {
       try {
         const [rows, [pool, prices]] = await Promise.all([readWorkers(account, request), poolInfo.get(account.coin)]);
         const rate = nonNegative(pool?.estimated_profit_day);
-        const priceUsd = latestUsdPrice(prices);
+        const priceUsd = kryptexUsdPrices(prices).at(-1)?.[1] ?? null;
         const currency = typeof pool?.ticker === 'string' ? pool.ticker.toUpperCase() : account.coin.toUpperCase();
         const workers = rows.filter(row => typeof row?.worker === 'string').map(row => {
           const hashrate = nonNegative(row.avg_hashrate_30m) ?? nonNegative(row.hashrate) ??

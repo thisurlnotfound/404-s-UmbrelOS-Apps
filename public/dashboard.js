@@ -2,6 +2,7 @@ const byId = id => document.getElementById(id);
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const shareCount = new Intl.NumberFormat();
 const shortHashrate = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+const pearlUsd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 });
 const axisPrice = new Intl.NumberFormat('en-US', {
   style: 'currency', currency: 'USD', maximumFractionDigits: 0,
 });
@@ -11,6 +12,7 @@ const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeS
 const canvas = byId('chart');
 const scan = byId('scan');
 let points = [];
+let pearlPoints = [];
 let selected = null;
 let submitting = false;
 let scanning = true;
@@ -136,11 +138,15 @@ scan.addEventListener('click', async () => {
 
 function chartLayout() {
   const { width, height } = canvas.getBoundingClientRect();
-  return { width, height, left: 65, right: width - 10, top: 10, bottom: height - 25 };
+  return { width, height, left: 65, right: width - 64, top: 10, bottom: height - 25 };
+}
+
+function chartRange() {
+  const end = Math.max(points.at(-1)?.[0] ?? 0, pearlPoints.at(-1)?.[0] ?? 0);
+  return [end - 72 * 3600, end];
 }
 
 function drawChart() {
-  if (points.length < 2) return;
   const { width, height, left, right, top, bottom } = chartLayout();
   if (right <= left || bottom <= top) return;
   const scale = window.devicePixelRatio || 1;
@@ -148,96 +154,123 @@ function drawChart() {
   canvas.height = Math.round(height * scale);
   const ctx = canvas.getContext('2d');
   ctx.scale(scale, scale);
-  const first = points[0][0];
-  const last = points.at(-1)[0];
-  const start = Math.min(first, last - 72 * 3600);
-  const prices = points.map(point => point[1]);
-  const min = Math.min(...prices);
-  const max = Math.max(...prices);
-  const pad = Math.max((max - min) * .1, 1);
-  const x = timestamp => left + (timestamp - start) / (last - start) * (right - left);
-  const y = price => bottom - (price - min + pad) / (max - min + 2 * pad) * (bottom - top);
+  const [start, end] = chartRange();
+  const x = time => left + (time - start) / (end - start) * (right - left);
+  const series = [
+    { readings: points, color: '#ffb558', symbol: 'BTC', axis: axisPrice, format: usd, pad: 1 },
+    { readings: pearlPoints, color: '#79ddd0', symbol: 'PRL', axis: pearlUsd, format: pearlUsd, pad: .0001 },
+  ];
   ctx.font = '12px system-ui';
-  ctx.fillStyle = '#aeabb4';
   ctx.strokeStyle = '#383741';
-  ctx.textAlign = 'right';
   for (let i = 0; i < 4; i++) {
     const row = top + i * (bottom - top) / 3;
     ctx.beginPath();
     ctx.moveTo(left, row);
     ctx.lineTo(right, row);
     ctx.stroke();
-    ctx.fillText(axisPrice.format(max + pad - i * (max - min + 2 * pad) / 3), left - 8, row + 4);
   }
+  if (points.length < 2 && pearlPoints.length < 2) {
+    byId('point').textContent = '';
+    return;
+  }
+  ctx.fillStyle = '#aeabb4';
   for (let i = 0; i < 4; i++) {
-    const t = start + (last - start) * i / 3;
+    const t = start + (end - start) * i / 3;
     ctx.textAlign = i === 0 ? 'left' : i === 3 ? 'right' : 'center';
     ctx.fillText(date.format(t * 1000), x(t), height - 5);
   }
-  const line = new Path2D();
-  points.forEach(([t, p], i) => i ? line.lineTo(x(t), y(p)) : line.moveTo(x(t), y(p)));
-  const fill = new Path2D(line);
-  fill.lineTo(x(last), bottom);
-  fill.lineTo(x(first), bottom);
-  fill.closePath();
-  const gradient = ctx.createLinearGradient(0, top, 0, bottom);
-  gradient.addColorStop(0, '#ffb55852');
-  gradient.addColorStop(1, '#ffb55800');
-  ctx.fillStyle = gradient;
-  ctx.fill(fill);
-  ctx.strokeStyle = '#ffb558';
-  ctx.lineWidth = 2;
-  ctx.stroke(line);
-  if (selected !== null && points[selected]) {
-    const [t, p] = points[selected];
-    ctx.fillStyle = '#ffb558';
+  const selectedTime = selected !== null && selected >= start && selected <= end ? selected : null;
+  if (selectedTime !== null) {
+    ctx.strokeStyle = '#625e6b';
+    ctx.beginPath();
+    ctx.moveTo(x(selectedTime), top);
+    ctx.lineTo(x(selectedTime), bottom);
+    ctx.stroke();
+  }
+  const labels = [];
+  series.forEach((coin, index) => {
+    const readings = coin.readings.filter(([time]) => time >= start && time <= end);
+    if (readings.length < 2) return;
+    const prices = readings.map(([, price]) => price);
+    const low = Math.min(...prices);
+    const high = Math.max(...prices);
+    const pad = Math.max((high - low) * .1, coin.pad);
+    const min = Math.max(0, low - pad);
+    const max = high + pad;
+    const y = price => bottom - (price - min) / (max - min) * (bottom - top);
+    ctx.fillStyle = coin.color;
+    ctx.textAlign = index === 0 ? 'right' : 'left';
+    for (let i = 0; i < 4; i++) {
+      const price = max - i * (max - min) / 3;
+      ctx.fillText(coin.axis.format(price), index === 0 ? left - 8 : right + 8, y(price) + 4);
+    }
+    ctx.strokeStyle = coin.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    readings.forEach(([t, p], i) => {
+      if (i && t - readings[i - 1][0] <= 2 * 3600) ctx.lineTo(x(t), y(p));
+      else ctx.moveTo(x(t), y(p));
+    });
+    ctx.stroke();
+    if (selectedTime === null) return;
+    const [t, p] = readings.reduce((current, point) =>
+      Math.abs(point[0] - selectedTime) < Math.abs(current[0] - selectedTime) ? point : current);
+    if (Math.abs(t - selectedTime) > 3600) return;
     ctx.beginPath();
     ctx.arc(x(t), y(p), 4, 0, Math.PI * 2);
     ctx.fill();
-    byId('point').textContent = dateTime.format(t * 1000) + ' · ' + usd.format(p);
-  } else byId('point').textContent = '';
+    labels.push(coin.symbol + ' ' + coin.format.format(p));
+  });
+  byId('point').textContent = labels.length ? [dateTime.format(selectedTime * 1000), ...labels].join(' · ') : '';
 }
 
 canvas.addEventListener('pointermove', event => {
-  if (points.length < 2) return;
   const { left, right } = chartLayout();
-  const last = points.at(-1)[0];
-  const start = Math.min(points[0][0], last - 72 * 3600);
-  const t = start + (event.offsetX - left) / (right - left) * (last - start);
-  selected = points.reduce((best, point, i) =>
-    Math.abs(point[0] - t) < Math.abs(points[best][0] - t) ? i : best, 0);
+  if (right <= left) return;
+  const [start, end] = chartRange();
+  const progress = Math.max(0, Math.min(1, (event.offsetX - left) / (right - left)));
+  selected = Math.max(start, Math.min(end, Math.round((start + progress * (end - start)) / 3600) * 3600));
   drawChart();
 });
 canvas.addEventListener('pointerleave', () => { selected = null; drawChart(); });
 canvas.addEventListener('keydown', event => {
-  if (!points.length || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  if (!(points.length || pearlPoints.length) || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
   event.preventDefault();
-  selected = Math.max(0, Math.min(points.length - 1, (selected ?? points.length) + (event.key === 'ArrowLeft' ? -1 : 1)));
+  const [start, end] = chartRange();
+  const step = event.key === 'ArrowLeft' ? -3600 : 3600;
+  selected = selected === null ? end : Math.max(start, Math.min(end, selected + step));
   drawChart();
 });
 canvas.addEventListener('blur', () => { selected = null; drawChart(); });
 new ResizeObserver(drawChart).observe(byId('plot'));
 
+function showQuote(data, priceId, statusId, source, format, maxAge) {
+  if (data.price !== null) byId(priceId).textContent = format.format(data.price);
+  const stale = Date.now() - data.quoteAt > maxAge;
+  byId(statusId).textContent = data.quoteAt
+    ? source + ' · ' + (stale ? 'Last available quote ' : 'Updated ') + clock.format(data.quoteAt)
+    : source + ' quote unavailable. Retrying…';
+}
+
 async function updateMarket() {
   try {
     const market = await api('/api/market');
-    const message = byId('chart-message');
     points = market.prices;
-    message.hidden = points.length >= 2;
-    if (!message.hidden) message.textContent = 'Price history unavailable. Retrying…';
-    if (market.price !== null) byId('price').textContent = usd.format(market.price);
-    const stale = Date.now() - market.quoteAt > 150000;
-    byId('market-status').textContent = market.quoteAt
-      ? 'Kraken · ' + (stale ? 'Last available quote ' : 'Updated ') + clock.format(market.quoteAt)
-      : 'Kraken quote unavailable. Retrying…';
-    if (market.historyAt && Date.now() - market.historyAt > 15 * 60000) {
-      message.hidden = false;
-      message.textContent = 'History may be out of date.';
-    }
+    pearlPoints = market.pearl.prices;
+    showQuote(market, 'price', 'market-status', 'Kraken', usd, 150000);
+    showQuote(market.pearl, 'pearl-price', 'pearl-status', 'Kryptex', pearlUsd, 20 * 60000);
+    const message = byId('chart-message');
+    const missing = points.length < 2 && pearlPoints.length < 2;
+    message.hidden = !missing;
+    if (missing) message.textContent = 'Price history unavailable. Retrying…';
+    const unavailable = [[points, market.historyAt, 'BTC'], [pearlPoints, market.pearl.historyAt, 'PRL']]
+      .filter(([readings, time]) => readings.length < 2 || Date.now() - time > 15 * 60000)
+      .map(([, , coin]) => coin);
+    byId('chart-status').textContent = !missing && unavailable.length ? unavailable.join(' and ') + ' history may be incomplete or out of date.' : '';
     drawChart();
   } catch {
-    byId('market-status').textContent = 'Could not refresh market data. Retrying…';
-    if (!points.length) byId('chart-message').textContent = 'Price history unavailable. Retrying…';
+    for (const id of ['market-status', 'pearl-status']) byId(id).textContent = 'Could not refresh market data. Retrying…';
+    if (!points.length && !pearlPoints.length) byId('chart-message').textContent = 'Price history unavailable. Retrying…';
   }
 }
 const kryptexAccounts = byId('kryptex-accounts');

@@ -1,6 +1,6 @@
 # Mining Monitor for umbrelOS
 
-Mining Monitor discovers local miners and displays hashrate, ASIC temperature, accepted and rejected shares, all-time best share, pool and reachability. The dashboard shows the latest Kraken BTC/USD quote and three days of hourly closes. Miner requests are read-only. Kryptex Pool worker lookups run when pool accounts are configured.
+Mining Monitor discovers local miners and displays hashrate, ASIC temperature, accepted and rejected shares, all-time best share, pool and reachability. The dashboard overlays three days of Kraken Bitcoin and Kryptex Pearl USD prices. Bitcoin uses the left scale and Pearl uses the right scale. Miner requests are read-only. Kryptex Pool worker lookups run when pool accounts are configured.
 
 ## Install on Umbrel
 
@@ -8,7 +8,7 @@ Mining Monitor discovers local miners and displays hashrate, ASIC temperature, a
 
 Add `https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps` under **App Store → ⋯ → Community App Stores**, open the **404** store, and install **Mining Monitor**. The community package uses Umbrel's app proxy for the dashboard. The collector uses host networking to identify your LAN and passes dashboard traffic through a Unix socket shared with the web container.
 
-The store install requires the public `ghcr.io/thisurlnotfound/mining-monitor:0.1.7` image. The **Publish Mining Monitor image** workflow tests the container and publishes the Linux AMD64 and ARM64 variants.
+The store install requires the public `ghcr.io/thisurlnotfound/mining-monitor:0.1.8` image. The **Publish Mining Monitor image** workflow tests the container and publishes the Linux AMD64 and ARM64 variants.
 
 ### Standalone Docker Compose
 
@@ -45,6 +45,6 @@ Below the local miner table, open **Configure Kryptex**. Enter each pool's coin 
 
 The Kryptex table shows the pool-reported worker name, hashrate, and accepted and rejected shares. It prefers the 30-minute average hashrate when provided. Stale shares are separate from rejected shares. Monthly revenue is a 30-day projection before electricity costs. The app multiplies the worker's pool hashrate by Kryptex's estimated daily coin revenue per H/s and converts it using the latest available Kryptex USD price. A dash means the pool did not supply the necessary data.
 
-If no miners appear, confirm that the Umbrel can reach the miner's web dashboard and that the subnet containing the miner is included. Check app logs with `sudo docker compose logs --tail=100 mining-monitor`. The dashboard requires internet access from the Umbrel for live market data. It keeps the last available quote and chart during a temporary Kraken outage and marks them when stale.
+If no miners appear, confirm that the Umbrel can reach the miner's web dashboard and that the subnet containing the miner is included. Check app logs with `sudo docker compose logs --tail=100 mining-monitor`. The dashboard requires internet access from the Umbrel for live market data. It keeps the last available readings during a temporary price feed outage and marks them when stale.
 
 [Umbrel custom container documentation](https://umbrel.com/support/apps/running-custom-docker-containers) · [Kraken market API](https://docs.kraken.com/api-reference/market-data/get-ohlc-data) · [Kryptex Pool API](https://pool.kryptex.com/api)
