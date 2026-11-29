@@ -4,18 +4,18 @@ name: Mining Monitor
 tagline: Monitor your local Bitcoin miners
 icon: https://raw.githubusercontent.com/thisurlnotfound/404-s-UmbrelOS-Apps/master/thisurlnotfound-mining-monitor/icon.svg
 category: bitcoin
-version: "0.1.2"
+version: "0.1.3"
 port: 3248
 description: >-
   Discover HarloOS-compatible miners on your local network and follow their
-  hashrate, ASIC temperature, accepted and rejected shares, pool connection, and online status. The dashboard
+  hashrate, ASIC temperature, accepted and rejected shares, all-time best share, pool connection, and online status. The dashboard
   also shows the latest Kraken BTC/USD quote and three days of hourly prices.
 developer: thisurlnotfound
 website: https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps
 repo: https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps
 support: https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps/issues
 gallery: []
-releaseNotes: Adds accepted and rejected share counts to each miner row.
+releaseNotes: Shows accepted shares, rejected shares, and all-time best share per miner.
 dependencies: []
 path: ""
 defaultUsername: ""

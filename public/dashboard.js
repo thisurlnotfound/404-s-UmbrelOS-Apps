@@ -59,9 +59,10 @@ function minerRow(miner) {
   const status = cell(miner.online ? 'Online' : 'Offline',
     miner.online ? null : 'Last seen ' + dateTime.format(miner.seenAt));
   status.className = miner.online ? 'online' : 'offline';
-  const formatShares = count => count == null ? '—' : shareCount.format(count);
+  pool.className = 'pool';
+  const formatShares = value => value == null ? '—' : shareCount.format(value);
   row.append(identity, cell(rate), cell(temperature), cell(formatShares(miner.acceptedShares)),
-    cell(formatShares(miner.rejectedShares)), pool, status);
+    cell(formatShares(miner.rejectedShares)), cell(formatShares(miner.bestShareAllTime)), pool, status);
   return row;
 }
 

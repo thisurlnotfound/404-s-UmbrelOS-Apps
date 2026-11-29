@@ -101,6 +101,7 @@ export function normalizeMiner(raw, ip) {
     stats.temperature?.asic, stats.temperature, stats.temp, stats.tempC, stats.temp_c);
   const acceptedShares = number(stats.accepted_shares, stats.sharesAccepted, stats.acceptedShares);
   const rejectedShares = number(stats.rejected_shares, stats.sharesRejected, stats.rejectedShares);
+  const bestShareAllTime = number(stats.best_share_all_time, stats.bestShareAllTime);
   const poolList = [stats.pools, root.pools, stats.stratum?.pools].find(Array.isArray) ?? [];
   const pools = poolList.filter(pool => pool?.connected === true || pool?.active === true ||
     /^(connected|mining|active)$/i.test(pool?.state ?? pool?.status ?? ''))
@@ -128,6 +129,7 @@ export function normalizeMiner(raw, ip) {
     temperature,
     acceptedShares: Number.isSafeInteger(acceptedShares) && acceptedShares >= 0 ? acceptedShares : null,
     rejectedShares: Number.isSafeInteger(rejectedShares) && rejectedShares >= 0 ? rejectedShares : null,
+    bestShareAllTime: bestShareAllTime !== null && bestShareAllTime >= 0 ? bestShareAllTime : null,
     pools: [...new Set(pools)],
     configuredPool: configured ?? poolAddress(stats.pool ?? root.pool),
     poolConnected: connected,

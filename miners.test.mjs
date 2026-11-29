@@ -10,6 +10,8 @@ const telemetry = {
   asic_temp_c: 59,
   accepted_shares: 32814,
   rejected_shares: 0,
+  best_share_all_time: 13131928.8,
+  best_share_session: 42,
   temperature_unit: 'F',
   pools: [{ slot: 1, active_endpoint: 'primary' }],
 };
@@ -40,6 +42,7 @@ test('discovers HarloOS telemetry and resolves active primary and backup pools',
   assert.equal(miner.temperature, 59);
   assert.equal(miner.acceptedShares, 32814);
   assert.equal(miner.rejectedShares, 0);
+  assert.equal(miner.bestShareAllTime, 13131928.8);
   assert.deepEqual(miner.pools, ['primary.example:3333', 'backup.example:4444']);
   assert.equal(miner.poolConnected, true);
   assert.doesNotMatch(JSON.stringify(miner), /private-worker/);
@@ -70,4 +73,5 @@ test('still discovers firmware exposing the legacy status endpoint', async () =>
   assert.equal(miner.name, 'Legacy');
   assert.equal(miner.acceptedShares, null);
   assert.equal(miner.rejectedShares, null);
+  assert.equal(miner.bestShareAllTime, null);
 });

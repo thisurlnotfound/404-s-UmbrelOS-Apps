@@ -39,7 +39,7 @@ th { color: var(--muted); font-size: .875rem; font-weight: 550; white-space: now
 tbody tr:last-child td { border-bottom: 0; }
 td { font-variant-numeric: tabular-nums; }
 td small { display: block; margin-top: .25rem; color: var(--muted); overflow-wrap: anywhere; }
-td:nth-child(6) { overflow-wrap: anywhere; min-width: 9rem; }
+.pool { overflow-wrap: anywhere; min-width: 9rem; }
 a { color: inherit; text-underline-offset: .24em; }
 .online { color: #92e0b1; }
 .offline, .error { color: #ffb498; }
