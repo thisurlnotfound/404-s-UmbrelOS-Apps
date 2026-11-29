@@ -1,7 +1,6 @@
 const byId = id => document.getElementById(id);
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const shareCount = new Intl.NumberFormat();
-const dailyRevenue = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 4 });
 const shortHashrate = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const axisPrice = new Intl.NumberFormat('en-US', {
   style: 'currency', currency: 'USD', maximumFractionDigits: 0,
@@ -269,7 +268,7 @@ function renderKryptex(data) {
     const row = document.createElement('tr');
     const details = [worker.coin, worker.scheme, worker.stale ? 'Last available reading' : null].filter(Boolean);
     row.append(cell(worker.worker, details.join(' · ')), cell(formatPoolHashrate(worker.hashrate)),
-      cell(worker.estimate === null ? '—' : dailyRevenue.format(worker.estimate) + ' ' + worker.coin),
+      cell(worker.monthlyRevenueUsd === null ? '—' : usd.format(worker.monthlyRevenueUsd)),
       cell(formatShares(worker.accepted)), cell(formatShares(worker.rejected)));
     return row;
   });

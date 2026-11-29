@@ -9,12 +9,15 @@ test('validates and deduplicates Kryptex pool accounts', () => {
   assert.throws(() => parseKryptexAccounts('../btc k123'));
 });
 
-test('reads live-schema hashrate and share counts and estimates daily coin revenue', async () => {
+test('reads worker metrics and estimates 30-day USD revenue using the latest valid quote', async () => {
   const requested = [];
   let unavailable = false;
   const monitor = await openKryptex(null, async url => {
     requested.push(url);
     if (url.endsWith('/pool/info')) return { ticker: 'btc', estimated_profit_day: 4e-19 };
+    if (url.endsWith('/price/chart?time_range=day')) {
+      return [{ timestamp: 200, price: 60000 }, { timestamp: 100, price: 59000 }, { timestamp: 300, price: 0 }];
+    }
     if (unavailable) throw new Error('Pool unavailable');
     if (url.endsWith('?page=1')) return {
       count: 2,
@@ -27,13 +30,13 @@ test('reads live-schema hashrate and share counts and estimates daily coin reven
   await monitor.refresh();
   const { workers } = monitor.snapshot();
   assert.equal(workers.length, 2);
-  assert.deepEqual(workers[0], {
+  assert.deepEqual({ ...workers[0], monthlyRevenueUsd: workers[0].monthlyRevenueUsd.toFixed(2) }, {
     worker: 'rig', coin: 'BTC', scheme: 'PPS', hashrate: 1250000000000,
-    estimate: 0.0000005, accepted: 75, rejected: 0, stale: false,
+    monthlyRevenueUsd: '0.90', accepted: 75, rejected: 0, stale: false,
   });
   assert.equal(workers[1].accepted, 0);
   assert.equal(workers[1].rejected, null);
-  assert.equal(workers[1].estimate, 0);
+  assert.equal(workers[1].monthlyRevenueUsd, 0);
   assert.ok(requested.some(url => url.endsWith('/k123?page=2')));
   unavailable = true;
   await monitor.refresh();
@@ -41,4 +44,19 @@ test('reads live-schema hashrate and share counts and estimates daily coin reven
   assert.equal(monitor.snapshot().workers[0].stale, true);
   await monitor.configure(parseKryptexAccounts(''));
   assert.deepEqual(monitor.snapshot().workers, []);
+});
+
+test('keeps worker metrics available when the USD price lookup fails', async () => {
+  const monitor = await openKryptex(null, async url => {
+    if (url.includes('/price/chart')) throw new Error('Quote unavailable');
+    if (url.endsWith('/pool/info')) return { ticker: 'bch', estimated_profit_day: 4e-19 };
+    return { results: [{ worker: 'rig', hashrate: 1e12, valid: 75, invalid: 2 }] };
+  });
+  await monitor.configure(parseKryptexAccounts('bch example'));
+  await monitor.refresh();
+  const [worker] = monitor.snapshot().workers;
+  assert.equal(worker.monthlyRevenueUsd, null);
+  assert.equal(worker.accepted, 75);
+  assert.equal(worker.rejected, 2);
+  assert.equal(monitor.snapshot().failed, 0);
 });

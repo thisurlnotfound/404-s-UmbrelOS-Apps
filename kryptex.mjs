@@ -26,6 +26,20 @@ function nonNegative(value) {
 }
 const shareCount = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
 
+function latestUsdPrice(points) {
+  let latest = 0;
+  let price = null;
+  for (const point of Array.isArray(points) ? points : []) {
+    const timestamp = nonNegative(point?.timestamp);
+    const quote = nonNegative(point?.price);
+    if (timestamp !== null && timestamp >= latest && quote > 0) {
+      latest = timestamp;
+      price = quote;
+    }
+  }
+  return price;
+}
+
 async function readWorkers(account, request) {
   const { coin, address } = account;
   const endpoint = '/' + coin + '/api/v3/miner/workers/' + encodeURIComponent(address);
@@ -68,22 +82,27 @@ export async function openKryptex(path, probe = readJson) {
     if (!accounts.size || pending) return pending;
     const current = accounts;
     const poolInfo = new Map([...new Set([...current.values()].map(account => account.coin))]
-      .map(coin => [coin, request('/' + coin + '/api/v1/pool/info').catch(() => null)]));
+      .map(coin => [coin, Promise.all([
+        request('/' + coin + '/api/v1/pool/info').catch(() => null),
+        request('/api/v1/coin/' + coin + '/price/chart?time_range=day').catch(() => null),
+      ])]));
     pending = Promise.all([...current].map(async ([key, account]) => {
       try {
-        const [rows, pool] = await Promise.all([readWorkers(account, request), poolInfo.get(account.coin)]);
+        const [rows, [pool, prices]] = await Promise.all([readWorkers(account, request), poolInfo.get(account.coin)]);
         const rate = nonNegative(pool?.estimated_profit_day);
+        const priceUsd = latestUsdPrice(prices);
         const currency = typeof pool?.ticker === 'string' ? pool.ticker.toUpperCase() : account.coin.toUpperCase();
         const workers = rows.filter(row => typeof row?.worker === 'string').map(row => {
           const hashrate = nonNegative(row.avg_hashrate_30m) ?? nonNegative(row.hashrate) ??
             nonNegative(row.avg_hashrate_3h) ?? nonNegative(row.avg_hashrate_24h);
-          const estimate = rate === null || hashrate === null ? null : nonNegative(hashrate * rate);
+          const monthlyRevenueUsd = rate === null || hashrate === null || priceUsd === null
+            ? null : nonNegative(hashrate * rate * priceUsd * 30);
           return {
             worker: row.worker,
             coin: currency,
             scheme: typeof row.scheme === 'string' ? row.scheme.toUpperCase() : null,
             hashrate,
-            estimate,
+            monthlyRevenueUsd,
             accepted: shareCount(row.valid ?? row.accepted_shares ?? row.shares_accepted ?? row.accepted ?? row.shares),
             rejected: shareCount(row.invalid ?? row.rejected_shares ?? row.shares_rejected ?? row.rejected),
             stale: false,
