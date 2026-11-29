@@ -1,0 +1,12 @@
+services:
+  mining-monitor:
+    build: .
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      PORT: ${PORT:-3248}
+      MINER_SUBNETS: ${MINER_SUBNETS:-}
+      MINER_STATUS_PATH: ${MINER_STATUS_PATH:-}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

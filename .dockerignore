@@ -1,0 +1,7 @@
+.git
+.env
+*.test.mjs
+README.md
+.publish-checkout
+.github
+thisurlnotfound-mining-monitor

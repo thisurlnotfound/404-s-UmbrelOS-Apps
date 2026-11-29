@@ -1,0 +1,51 @@
+name: Publish Mining Monitor image
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - Dockerfile
+      - miners.mjs
+      - server.mjs
+      - umbrel-proxy.mjs
+      - public/**
+      - .github/workflows/publish-mining-monitor.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the collector and web relay
+        run: |
+          docker build -t mining-monitor:test .
+          docker volume create mining-monitor-test
+          trap 'docker rm -f mining-monitor-test-web mining-monitor-test-collector; docker volume rm mining-monitor-test' EXIT
+          docker run -d --name mining-monitor-test-collector --network none --read-only \
+            -e MINER_SOCKET_PATH=/run/mining-monitor/dashboard.sock \
+            -v mining-monitor-test:/run/mining-monitor mining-monitor:test
+          docker run -d --name mining-monitor-test-web --read-only -p 127.0.0.1:3248:3248 \
+            -e MINER_SOCKET_PATH=/run/mining-monitor/dashboard.sock \
+            -v mining-monitor-test:/run/mining-monitor:ro mining-monitor:test node umbrel-proxy.mjs
+          curl --fail --silent --show-error --retry 12 --retry-connrefused --retry-delay 1 \
+            http://127.0.0.1:3248/api/health
+          curl --fail --silent http://127.0.0.1:3248/ | grep -F 'Last 3 days'
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/thisurlnotfound/mining-monitor:0.1.0
+          labels: org.opencontainers.image.source=https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps

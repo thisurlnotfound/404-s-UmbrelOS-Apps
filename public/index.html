@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Local Bitcoin miner telemetry and a three-day BTC price chart.">
+  <title>Mining Monitor</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script type="module" src="/dashboard.js"></script>
+</head>
+<body>
+  <header class="top"><div class="wrap brand"><span class="mark" aria-hidden="true">₿</span><span>Mining Monitor</span></div></header>
+  <main class="wrap">
+    <h1 class="sr-only">Mining Monitor</h1>
+    <section class="market card" aria-labelledby="market-title">
+      <div class="market-summary">
+        <h2 id="market-title">Bitcoin <span class="pair">BTC / USD</span></h2>
+        <p id="price" class="price">—</p>
+        <p id="market-status" class="muted" role="status">Loading Kraken price…</p>
+      </div>
+      <figure>
+        <figcaption>Last 3 days <span class="muted">Hourly close</span></figcaption>
+        <div class="plot" id="plot">
+          <canvas id="chart" tabindex="0" role="img" aria-label="Bitcoin price chart. Use the left and right arrow keys to inspect prices."></canvas>
+          <p id="chart-message">Loading price history…</p>
+        </div>
+        <output id="point" aria-live="polite"></output>
+      </figure>
+    </section>
+    <section aria-labelledby="fleet-title">
+      <div class="section-head">
+        <div><h2 id="fleet-title">Local miners</h2><p id="fleet-status" class="muted" role="status">Loading discovery status…</p></div>
+        <button id="scan" type="button" disabled>Scan network</button>
+      </div>
+      <p id="scan-error" class="error" role="alert" hidden></p>
+      <div class="card table-card" id="miner-table" hidden>
+        <table>
+          <thead><tr><th scope="col">Miner</th><th scope="col">Hashrate</th><th scope="col">ASIC temp</th><th scope="col">Pool</th><th scope="col">Status</th></tr></thead>
+          <tbody id="miners"></tbody>
+        </table>
+      </div>
+      <p id="empty" class="card empty" hidden></p>
+    </section>
+  </main>
+</body>
+</html>

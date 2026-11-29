@@ -1,0 +1,101 @@
+import { createServer } from 'node:http';
+import { lstat, readFile, unlink } from 'node:fs/promises';
+import { createFleet, discoveryTargets, readJson } from './miners.mjs';
+
+const hour = 3600;
+let market = { price: null, prices: [], quoteAt: null, historyAt: null };
+
+function pairData(reply) {
+  if (reply.error?.length) throw new Error(reply.error.join(', '));
+  const key = Object.keys(reply.result ?? {}).find(key => key !== 'last');
+  if (!key) throw new Error('Kraken returned no market data');
+  return reply.result[key];
+}
+
+async function refreshMarket(history = false) {
+  const fetchMarket = query => readJson('https://api.kraken.com/0/public/' + query, 8000);
+  const now = Math.floor(Date.now() / 1000);
+  const quote = fetchMarket('Ticker?pair=XBTUSD').then(result => {
+    const price = Number(pairData(result).c[0]);
+    if (!(price > 0 && Number.isFinite(price))) throw new Error('Invalid Bitcoin quote');
+    market = { ...market, price, quoteAt: Date.now() };
+  });
+  const jobs = [quote];
+  if (history || !market.historyAt) {
+    const since = Math.floor(now / hour) * hour - 72 * hour;
+    jobs.push(fetchMarket('OHLC?pair=XBTUSD&interval=60&since=' + (since - hour)).then(result => {
+      const prices = pairData(result).map(row => [Number(row[0]) + hour, Number(row[4])])
+        .filter(([closeAt, close]) => closeAt >= since && closeAt <= now && close > 0 && Number.isFinite(close))
+        .sort((a, b) => a[0] - b[0]);
+      if (prices.length < 2) throw new Error('Incomplete Bitcoin history');
+      market = { ...market, prices, historyAt: Date.now() };
+    }));
+  }
+  for (const result of await Promise.allSettled(jobs)) {
+    if (result.status === 'rejected') console.warn('Market update:', result.reason.message);
+  }
+}
+
+const socketPath = process.env.MINER_SOCKET_PATH;
+if (socketPath) {
+  try {
+    const existing = await lstat(socketPath);
+    if (!existing.isSocket()) throw new Error('MINER_SOCKET_PATH must point to a socket.');
+    await unlink(socketPath);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+}
+const port = Number(process.env.PORT || 3248);
+if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('PORT must be 1024–65535.');
+const customPath = process.env.MINER_STATUS_PATH;
+if (customPath && !/^\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+$/i.test(customPath)) {
+  throw new Error('MINER_STATUS_PATH must be a local HTTP path such as /api/status.');
+}
+const targets = discoveryTargets(process.env.MINER_SUBNETS);
+const fleet = createFleet(targets, customPath);
+const assets = new Map(await Promise.all([
+  ['/', 'index.html', 'text/html'],
+  ['/dashboard.js', 'dashboard.js', 'text/javascript'],
+  ['/dashboard.css', 'dashboard.css', 'text/css'],
+].map(async ([route, file, type]) =>
+  [route, { type: type + '; charset=utf-8', body: await readFile(new URL('./public/' + file, import.meta.url)) }])));
+
+let lastManualScan = 0;
+createServer((request, response) => {
+  const { url, method } = request;
+  response.setHeader('X-Content-Type-Options', 'nosniff');
+  response.setHeader('Cache-Control', 'no-store');
+  response.setHeader('Content-Security-Policy',
+    "default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
+  function json(status, body) {
+    response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+    response.end(JSON.stringify(body));
+  }
+  if (method === 'GET' && url === '/api/health') return json(200, { ok: true });
+  if (method === 'GET' && url === '/api/fleet') return json(200, fleet.snapshot());
+  if (method === 'GET' && url === '/api/market') return json(200, market);
+  if (method === 'POST' && url === '/api/scan') {
+    if (request.headers['x-mining-monitor'] !== 'scan') return json(403, { error: 'Open the dashboard to start discovery.' });
+    const now = Date.now();
+    if (now - lastManualScan < 10000) return json(429, { error: 'Wait a few seconds before scanning again.' });
+    lastManualScan = now;
+    // Queue discovery if a refresh is already in progress.
+    void fleet.discover();
+    return json(202, { accepted: true });
+  }
+  const asset = assets.get(url);
+  if (asset && (method === 'GET' || method === 'HEAD')) {
+    response.writeHead(200, { 'Content-Type': asset.type });
+    return response.end(method === 'HEAD' ? undefined : asset.body);
+  }
+  json(404, { error: 'Not found' });
+}).listen(socketPath ? { path: socketPath } : { port, host: process.env.BIND_ADDRESS || '0.0.0.0' }, () => {
+  console.info('Mining Monitor on ' + (socketPath || 'port ' + port) + ' with ' + targets.length + ' discovery targets');
+  void fleet.discover();
+  void refreshMarket(true);
+  setInterval(() => void fleet.refresh(), 15000);
+  setInterval(() => void fleet.discover(), 5 * 60000);
+  let marketTick = 0;
+  setInterval(() => void refreshMarket(++marketTick % 5 === 0), 60000);
+});

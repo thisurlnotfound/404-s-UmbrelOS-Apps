@@ -1,0 +1,190 @@
+import { networkInterfaces } from 'node:os';
+import { isIPv4 } from 'node:net';
+
+const privateBlocks = [['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.0.0', 16]];
+const toInt = ip => ip.split('.').reduce((n, part) => n * 256 + Number(part), 0);
+const toIp = n => [24, 16, 8, 0].map(shift => (n >>> shift) & 255).join('.');
+const sizeOf = prefix => 2 ** (32 - prefix);
+
+export function discoveryTargets(config, interfaces = networkInterfaces()) {
+  const local = new Set();
+  const automatic = [];
+  for (const [name, addresses] of Object.entries(interfaces)) {
+    for (const info of addresses) {
+      if (!isIPv4(info.address) || info.internal) continue;
+      local.add(info.address);
+      if (!info.cidr || /^(docker|br-|veth|virbr|tailscale|wg|tun)/.test(name)) continue;
+      const prefix = Math.max(24, Number(info.cidr.split('/')[1]));
+      const start = Math.floor(toInt(info.address) / sizeOf(prefix)) * sizeOf(prefix);
+      if (isPrivateRange(start, prefix)) automatic.push(toIp(start) + '/' + prefix);
+    }
+  }
+  const entries = [...new Set(config ? config.split(',').map(s => s.trim()).filter(Boolean) : automatic)];
+  const targets = new Set();
+  for (const entry of entries) {
+    const parts = entry.split('/');
+    const [ip, bits = '32'] = parts;
+    const prefix = Number(bits);
+    if (parts.length > 2 || !isIPv4(ip) || !/^\d{1,2}$/.test(bits) || prefix < 22 || prefix > 32) {
+      throw new Error('Use private IPv4 addresses or CIDRs from /22 through /32: ' + entry);
+    }
+    const size = sizeOf(prefix);
+    const first = Math.floor(toInt(ip) / size) * size;
+    if (!isPrivateRange(first, prefix)) throw new Error('Discovery requires a private IPv4 range: ' + entry);
+    const offset = prefix < 31 ? 1 : 0;
+    for (let i = offset; i < size - offset; i++) {
+      const host = toIp(first + i);
+      if (!local.has(host)) targets.add(host);
+      if (targets.size > 2048) throw new Error('Configure at most 2,048 discovery targets.');
+    }
+  }
+  return [...targets].sort((a, b) => toInt(a) - toInt(b));
+}
+
+function isPrivateRange(first, prefix) {
+  return privateBlocks.some(([base, bits]) =>
+    prefix >= bits && Math.floor(first / sizeOf(bits)) * sizeOf(bits) === toInt(base));
+}
+
+function value(...values) {
+  return values.find(item => typeof item === 'string' && item.trim())?.trim().slice(0, 160) ?? null;
+}
+
+function number(...values) {
+  for (const item of values) {
+    if (typeof item !== 'number' && (typeof item !== 'string' || !item.trim())) continue;
+    const parsed = Number(item);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
+function poolAddress(pool, port) {
+  const address = typeof pool === 'string' ? pool : value(pool?.url, pool?.host, pool?.hostname, pool?.address);
+  if (!address) return null;
+  try {
+    const url = new URL(address.includes('://') ? address : 'stratum+tcp://' + address);
+    const poolPort = url.port || number(pool?.port, port);
+    return url.hostname ? url.hostname + (poolPort ? ':' + poolPort : '') : null;
+  } catch {
+    return null;
+  }
+}
+
+export function normalizeMiner(raw, ip) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const root = raw.data ?? raw;
+  const stats = { ...root, ...(root.stats ?? root.telemetry ?? root.mining) };
+  const system = { ...root, ...(root.system ?? root.device) };
+  const model = value(system.model, system.deviceModel, system.board, system.ASICModel, system.asicModel);
+  const firmware = value(system.firmware?.name, system.firmware, system.firmwareName, root.os, system.os);
+  const harlo = [firmware, system.version, system.hostname, root.firmwareVersion]
+    .some(text => typeof text === 'string' && /harlo/i.test(text));
+  const hashTh = number(stats.hashrateTHs, stats.hashrate_ths, stats.hashrate_th, stats.hashrateTH);
+  const hashGh = number(stats.hashrateGhs, stats.hashrateGHs, stats.hashrate_ghs, stats.hashrate_gh,
+    stats.hashRate, stats.hashrate);
+  const hashrate = hashTh ?? (hashGh === null ? null : hashGh / 1000);
+  const temperature = number(stats.asicTemp, stats.asic_temp, stats.asic_temp_c, stats.chipTemp,
+    stats.temperature?.asic, stats.temperature, stats.temp, stats.tempC, stats.temp_c);
+  const poolList = [stats.pools, root.pools, stats.stratum?.pools].find(Array.isArray) ?? [];
+  const pools = poolList.filter(pool => pool?.connected === true || pool?.active === true ||
+    /^(connected|mining|active)$/i.test(pool?.state ?? pool?.status ?? ''))
+    .map(pool => poolAddress(pool)).filter(Boolean);
+  const usingFallback = stats.isUsingFallbackStratum === true || stats.isUsingFallbackStratum === 1;
+  const configured = poolAddress(usingFallback ? stats.fallbackStratumURL : stats.stratumURL,
+    usingFallback ? stats.fallbackStratumPort : stats.stratumPort);
+  const connection = stats.poolConnected ?? stats.stratumConnected ?? stats.stratum?.connected;
+  const connected = connection === true || connection === 1 ? true
+    : connection === false || connection === 0 ? false : null;
+  const active = poolAddress(stats.activePool ?? stats.connectedPool);
+  if (connected !== false && active) pools.push(active);
+  if (connected === true && pools.length === 0 && configured) pools.push(configured);
+  if (hashrate === null || hashrate < 0 ||
+      !(harlo || model || configured || pools.length || temperature !== null && number(stats.sharesAccepted) !== null)) {
+    return null;
+  }
+  return {
+    ip,
+    name: value(system.hostname, root.hostname, system.name, model) ?? ip,
+    model,
+    firmware: harlo ? 'HarloOS' : firmware,
+    version: value(system.version, system.firmwareVersion, root.version),
+    hashrate,
+    temperature,
+    pools: [...new Set(pools)],
+    configuredPool: configured ?? poolAddress(stats.pool ?? root.pool),
+    poolConnected: connected,
+    seenAt: Date.now(),
+    online: true,
+  };
+}
+
+export async function readJson(url, timeout, maxBytes = 128 * 1024) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(timeout), redirect: 'error' });
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error('HTTP ' + response.status);
+  }
+  let size = 0;
+  const parts = [];
+  for await (const chunk of response.body) {
+    size += chunk.length;
+    if (size > maxBytes) throw new Error('Response too large');
+    parts.push(Buffer.from(chunk));
+  }
+  return JSON.parse(Buffer.concat(parts).toString('utf8'));
+}
+
+export function createFleet(targets, statusPath, probe = readJson) {
+  const miners = new Map();
+  const paths = [...new Set([statusPath, '/api/system/info', '/api/v1/status', '/api/v1/system/info'].filter(Boolean))];
+  let operation;
+  let scanning = false;
+  let lastScan = null;
+
+  async function collect(ip, timeout) {
+    const known = miners.get(ip);
+    const candidates = known ? [...new Set([known.path, ...paths])] : paths;
+    for (const path of candidates) {
+      try {
+        const miner = normalizeMiner(await probe('http://' + ip + path, timeout), ip);
+        if (miner) {
+          miners.set(ip, { path, miner });
+          return;
+        }
+      } catch (error) {
+        const code = error.cause?.code;
+        if (error.name === 'TimeoutError' || code === 'ECONNREFUSED' || code === 'EHOSTUNREACH') break;
+      }
+    }
+    if (known) known.miner.online = false;
+  }
+
+  function run(discover) {
+    if (operation) return operation;
+    scanning = discover;
+    const hosts = discover ? targets : [...miners.keys()];
+    let next = 0;
+    operation = Promise.all(Array.from({ length: Math.min(hosts.length, 24) }, async () => {
+      while (next < hosts.length) await collect(hosts[next++], discover ? 1000 : 2500);
+    })).finally(() => {
+      if (discover) lastScan = Date.now();
+      scanning = false;
+      operation = null;
+    });
+    return operation;
+  }
+
+  return {
+    async discover() {
+      if (operation && !scanning) await operation;
+      return run(true);
+    },
+    refresh: () => run(false),
+    snapshot: () => ({
+      scanning, lastScan, targetCount: targets.length,
+      miners: [...miners.values()].map(({ miner }) => miner)
+        .sort((a, b) => Number(b.online) - Number(a.online) || toInt(a.ip) - toInt(b.ip)),
+    }),
+  };
+}

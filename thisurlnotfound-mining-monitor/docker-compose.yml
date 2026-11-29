@@ -1,0 +1,38 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: thisurlnotfound-mining-monitor_web_1
+      APP_PORT: 3248
+
+  web:
+    image: ghcr.io/thisurlnotfound/mining-monitor:0.1.0
+    command: ["node", "umbrel-proxy.mjs"]
+    environment:
+      MINER_SOCKET_PATH: /run/mining-monitor/dashboard.sock
+    volumes:
+      - socket:/run/mining-monitor:ro
+    depends_on:
+      - collector
+    init: true
+    restart: on-failure
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  collector:
+    image: ghcr.io/thisurlnotfound/mining-monitor:0.1.0
+    network_mode: host
+    environment:
+      MINER_SOCKET_PATH: /run/mining-monitor/dashboard.sock
+      MINER_SUBNETS: ${MINER_SUBNETS:-}
+      MINER_STATUS_PATH: ${MINER_STATUS_PATH:-}
+    volumes:
+      - socket:/run/mining-monitor
+    init: true
+    restart: on-failure
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  socket:

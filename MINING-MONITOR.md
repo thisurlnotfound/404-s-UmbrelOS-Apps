@@ -1,0 +1,42 @@
+# Mining Monitor for umbrelOS
+
+Mining Monitor discovers miners over local HTTP and displays hashrate, ASIC temperature, pool and reachability. The dashboard shows the latest Kraken BTC/USD quote and three days of hourly closes. Miner requests are read-only. Market data is the only outbound internet request made by the running app.
+
+## Install on Umbrel
+
+### Community app store
+
+Add `https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps` under **App Store → ⋯ → Community App Stores**, open the **404** store, and install **Mining Monitor**. The community package uses Umbrel's app proxy for the dashboard. The collector uses host networking to identify your LAN and passes dashboard traffic through a Unix socket shared with the web container.
+
+The store install requires the public `ghcr.io/thisurlnotfound/mining-monitor:0.1.0` image. The **Publish Mining Monitor image** workflow tests the container and publishes the Linux AMD64 and ARM64 variants. On the first publication, change the GHCR package visibility to **Public** so Umbrel can pull it.
+
+### Standalone Docker Compose
+
+Copy this folder to your Umbrel and open a shell in the copied folder. Start the custom Docker Compose app:
+
+```sh
+sudo docker compose up -d --build
+```
+
+On the same network, open `http://umbrel.local:3248` or use your Umbrel IP address in place of `umbrel.local`. The custom container serves its own LAN port. Keep it on a trusted network and leave the port closed to the internet.
+
+## Discovery and settings
+
+Discovery starts at launch and repeats every five minutes. Use **Scan network** to check immediately. Known miners are polled every 15 seconds and keep their last readings when they go offline.
+
+The container uses host networking to detect the Umbrel's private IPv4 subnets. Automatic discovery scans the local /24 on larger networks. Set `MINER_SUBNETS` to cover other reachable local subnets or to focus on particular miner IPs. The settings below can be placed in a `.env` file alongside `compose.yaml`. Re-run the start command to apply changes.
+
+```dotenv
+# Comma-separated private IPv4 CIDRs (/22 through /32) or individual addresses.
+# MINER_SUBNETS=192.168.1.0/24,192.168.10.42
+# Set if port 3248 is already occupied.
+# PORT=3248
+# Optional read-only status path for a different firmware release.
+# MINER_STATUS_PATH=/api/status
+```
+
+The collector tries `/api/system/info`, `/api/v1/status`, and `/api/v1/system/info` on miner port 80. The firmware must expose a reachable JSON status response with mining telemetry. A pool is marked **Connected** when the miner identifies it as active or supplies a positive connection flag. A known endpoint without connection evidence is labeled **Configured**. Fields the firmware does not provide show a dash.
+
+If no miners appear, confirm that the Umbrel can reach the miner's web dashboard and that the subnet containing the miner is included. Check app logs with `sudo docker compose logs --tail=100 mining-monitor`. The dashboard requires internet access from the Umbrel for live market data. It keeps the last available quote and chart during a temporary Kraken outage and marks them when stale.
+
+[Umbrel custom container documentation](https://umbrel.com/support/apps/running-custom-docker-containers) · [Kraken market API](https://docs.kraken.com/api-reference/market-data/get-ohlc-data)
