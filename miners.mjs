@@ -1,5 +1,7 @@
 import { networkInterfaces } from 'node:os';
-import { isIPv4 } from 'node:net';
+import { createConnection, isIPv4 } from 'node:net';
+import { createHash } from 'node:crypto';
+import { readFile, rename, writeFile } from 'node:fs/promises';
 
 const privateBlocks = [['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.0.0', 16]];
 const toInt = ip => ip.split('.').reduce((n, part) => n * 256 + Number(part), 0);
@@ -156,7 +158,125 @@ export async function readJson(url, timeout, maxBytes = 128 * 1024) {
   return JSON.parse(Buffer.concat(parts).toString('utf8'));
 }
 
-export function createFleet(targets, statusPath, probe = readJson) {
+function readAvalonCommand(ip, command, timeout) {
+  return new Promise((resolve, reject) => {
+    const socket = createConnection({ host: ip, port: 4028 });
+    const deadline = setTimeout(() => socket.destroy(new Error('Avalon API timed out')), timeout);
+    let size = 0;
+    const chunks = [];
+    const finish = () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch (error) {
+        reject(error);
+      }
+      socket.destroy();
+    };
+    socket.once('connect', () => socket.write(JSON.stringify({ command })));
+    socket.on('data', chunk => {
+      const terminator = chunk.indexOf(0);
+      const data = terminator === -1 ? chunk : chunk.subarray(0, terminator);
+      size += data.length;
+      if (size > 128 * 1024) {
+        socket.destroy(new Error('Avalon API response too large'));
+        return;
+      }
+      chunks.push(data);
+      if (terminator !== -1) finish();
+    });
+    socket.once('end', finish);
+    socket.once('error', reject);
+    socket.once('close', () => clearTimeout(deadline));
+  });
+}
+
+export async function readAvalon(ip, timeout, request = readAvalonCommand) {
+  const version = (await request(ip, 'version', timeout)).VERSION?.[0];
+  if (!version || !(/avalon|canaan/i.test(version.PROD ?? '') ||
+      /^(?:avalon|nano\s*3s?$|mini\s*3$)/i.test(version.MODEL ?? ''))) return null;
+  const optional = command => request(ip, command, timeout).catch(() => null);
+  const [summaryReply, statsReply, poolsReply] = await Promise.all([
+    request(ip, 'summary', timeout), optional('stats'), optional('pools'),
+  ]);
+  const summary = summaryReply.SUMMARY?.[0];
+  const mhs = number(summary?.['MHS 5s'], summary?.['MHS av']);
+  const ghs = number(summary?.['GHS 5s'], summary?.['GHS av']);
+  const hashrate = mhs !== null ? mhs / 1e6 : ghs !== null ? ghs / 1e3 : null;
+  if (hashrate === null || hashrate < 0) return null;
+
+  const temperatures = [];
+  const statsRows = Array.isArray(statsReply?.STATS) ? statsReply.STATS : [];
+  for (const row of statsRows) {
+    for (const [key, fields] of Object.entries(row ?? {})) {
+      if (!/^MM ID\d+$/.test(key) || typeof fields !== 'string') continue;
+      const max = number(fields.match(/\bTMax\[\s*(-?\d+(?:\.\d+)?)/)?.[1]);
+      const average = number(fields.match(/\bTAvg\[\s*(-?\d+(?:\.\d+)?)/)?.[1]);
+      if (max !== null && max > -273) temperatures.push(max);
+      else if (average !== null && average > -273) temperatures.push(average);
+    }
+  }
+  const poolRows = Array.isArray(poolsReply?.POOLS) ? poolsReply.POOLS : [];
+  const activeRows = poolRows.filter(pool => String(pool?.['Stratum Active']).toLowerCase() === 'true');
+  const pools = activeRows.map(pool => poolAddress(pool.URL)).filter(Boolean);
+  const count = field => {
+    const reading = number(summary?.[field]);
+    return Number.isSafeInteger(reading) && reading >= 0 ? reading : null;
+  };
+  const model = value(version.MODEL, version.PROD);
+  const best = number(summary['Best Share']);
+  const identifier = [version.DNA, version.MAC].find(item => typeof item === 'string' && /[1-9a-f]/i.test(item));
+  return {
+    id: identifier ? createHash('sha256').update(identifier.toLowerCase()).digest('hex') : null,
+    miner: {
+      ip,
+      name: model && !/avalon|canaan/i.test(model) ? 'Avalon ' + model : model ?? 'Avalon',
+      model: null,
+      firmware: 'Avalon',
+      version: value(version.LVERSION, version.CGMiner),
+      hashrate,
+      temperature: temperatures.length ? Math.max(...temperatures) : null,
+      acceptedShares: count('Accepted'),
+      rejectedShares: count('Rejected'),
+      bestShareAllTime: best !== null && best >= 0 ? best : null,
+      bestShareScope: 'Best observed',
+      pools: [...new Set(pools)],
+      configuredPool: poolRows.map(pool => poolAddress(pool?.URL)).find(Boolean) ?? null,
+      poolConnected: poolRows.length ? activeRows.length > 0 : null,
+      seenAt: Date.now(),
+      online: true,
+    },
+  };
+}
+
+export async function openAvalonHistory(path) {
+  const records = new Map();
+  if (path) {
+    try {
+      for (const [id, reading] of Object.entries(JSON.parse(await readFile(path, 'utf8')))) {
+        if (/^[a-f0-9]{64}$/.test(id) && Number.isFinite(reading) && reading >= 0) records.set(id, reading);
+      }
+    } catch (error) {
+      if (error.code !== 'ENOENT') console.warn('Could not load Avalon best-share history:', error.message);
+    }
+  }
+  let writing = Promise.resolve();
+  return (id, reading) => {
+    if (!id) return reading;
+    const previous = records.get(id) ?? null;
+    if (reading === null || previous !== null && reading <= previous) return previous;
+    records.set(id, reading);
+    if (path) {
+      writing = writing.then(async () => {
+        await writeFile(path + '.tmp', JSON.stringify(Object.fromEntries(records)), { mode: 0o600 });
+        await rename(path + '.tmp', path);
+      }).catch(error => console.warn('Could not save Avalon best-share history:', error.message));
+    }
+    return reading;
+  };
+}
+
+export function createFleet(targets, statusPath, probe = readJson,
+  { avalon = readAvalon, recordAvalonBest = (_id, reading) => reading } = {}) {
   const miners = new Map();
   const paths = [...new Set([statusPath, '/api/telemetry', '/api/system/info',
     '/api/v1/status', '/api/v1/system/info'].filter(Boolean))];
@@ -166,7 +286,19 @@ export function createFleet(targets, statusPath, probe = readJson) {
 
   async function collect(ip, timeout) {
     const known = miners.get(ip);
-    const candidates = known ? [...new Set([known.path, ...paths])] : paths;
+    async function collectAvalon() {
+      try {
+        const result = await avalon(ip, timeout);
+        if (!result) return false;
+        result.miner.bestShareAllTime = recordAvalonBest(result.id, result.miner.bestShareAllTime);
+        miners.set(ip, { path: null, miner: result.miner });
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    if (known?.path === null && await collectAvalon()) return;
+    const candidates = known?.path ? [...new Set([known.path, ...paths])] : paths;
     for (const path of candidates) {
       try {
         const miner = normalizeMiner(await probe('http://' + ip + path, timeout), ip);
@@ -189,6 +321,7 @@ export function createFleet(targets, statusPath, probe = readJson) {
         if (error.name === 'TimeoutError' || code === 'ECONNREFUSED' || code === 'EHOSTUNREACH') break;
       }
     }
+    if (known?.path !== null && await collectAvalon()) return;
     if (known) known.miner.online = false;
   }
 

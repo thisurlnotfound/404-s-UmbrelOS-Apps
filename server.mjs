@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { lstat, readFile, unlink } from 'node:fs/promises';
-import { createFleet, discoveryTargets, readJson } from './miners.mjs';
+import { createFleet, discoveryTargets, openAvalonHistory, readJson } from './miners.mjs';
 
 const hour = 3600;
 let market = { price: null, prices: [], quoteAt: null, historyAt: null };
@@ -53,7 +53,8 @@ if (customPath && !/^\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+$/i.test(customPath)) {
   throw new Error('MINER_STATUS_PATH must be a local HTTP path such as /api/status.');
 }
 const targets = discoveryTargets(process.env.MINER_SUBNETS);
-const fleet = createFleet(targets, customPath);
+const recordAvalonBest = await openAvalonHistory(process.env.AVALON_HISTORY_PATH);
+const fleet = createFleet(targets, customPath, readJson, { recordAvalonBest });
 const assets = new Map(await Promise.all([
   ['/', 'index.html', 'text/html'],
   ['/dashboard.js', 'dashboard.js', 'text/javascript'],

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createFleet } from './miners.mjs';
+import { createFleet, openAvalonHistory, readAvalon } from './miners.mjs';
 
 const ip = '192.168.0.42';
 const telemetry = {
@@ -74,4 +74,55 @@ test('still discovers firmware exposing the legacy status endpoint', async () =>
   assert.equal(miner.acceptedShares, null);
   assert.equal(miner.rejectedShares, null);
   assert.equal(miner.bestShareAllTime, null);
+});
+
+test('discovers Avalon and HarloOS in one fleet and keeps the Avalon best share after a reset', async () => {
+  const avalonIp = '192.168.0.43';
+  let bestShare = 336979731;
+  const recordAvalonBest = await openAvalonHistory();
+  const fleet = createFleet([ip, avalonIp], null, async url => {
+    if (url === 'http://' + ip + '/api/telemetry') return telemetry;
+    throw new Error('HTTP 404');
+  }, {
+    recordAvalonBest,
+    avalon: (address, timeout) => readAvalon(address, timeout, async (_address, command) => {
+      switch (command) {
+        case 'version':
+          return { VERSION: [{ MODEL: 'Nano3s', DNA: 'AB1234', CGMiner: '4.11.1' }] };
+        case 'summary':
+          return { SUMMARY: [{ 'MHS 5s': 5755948.93, Accepted: 40808, Rejected: 0, 'Best Share': bestShare }] };
+        case 'stats':
+          return { STATS: [{ 'MM ID0': 'Temp[69] TMax[93] TAvg[90]' }] };
+        case 'pools':
+          return { POOLS: [
+            { URL: 'stratum+tcp://worker:private@primary.example:3333', 'Stratum Active': true },
+            { URL: 'stratum+tcp://inactive.example:3333', 'Stratum Active': false },
+          ] };
+        default:
+          assert.fail('Unexpected command ' + command);
+      }
+    }),
+  });
+  await fleet.discover();
+  const [harlo, avalon] = fleet.snapshot().miners;
+  assert.equal(harlo.firmware, 'HarloOS');
+  assert.equal(avalon.name, 'Avalon Nano3s');
+  assert.equal(avalon.hashrate.toFixed(4), '5.7559');
+  assert.equal(avalon.temperature, 93);
+  assert.equal(avalon.acceptedShares, 40808);
+  assert.equal(avalon.rejectedShares, 0);
+  assert.equal(avalon.bestShareAllTime, bestShare);
+  assert.deepEqual(avalon.pools, ['primary.example:3333']);
+  assert.doesNotMatch(JSON.stringify(avalon), /private|AB1234/);
+  bestShare = 25;
+  await fleet.refresh();
+  assert.equal(fleet.snapshot().miners[1].bestShareAllTime, 336979731);
+});
+
+test('does not identify an unrelated cgminer device as an Avalon', async () => {
+  const miner = await readAvalon(ip, 1000, async (_address, command) => {
+    assert.equal(command, 'version');
+    return { VERSION: [{ MODEL: 'Other' }] };
+  });
+  assert.equal(miner, null);
 });

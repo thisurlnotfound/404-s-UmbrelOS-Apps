@@ -72,7 +72,9 @@ function minerRow(miner) {
   status.className = miner.online ? 'online' : 'offline';
   pool.className = 'pool';
   row.append(identity, cell(rate), cell(temperature), cell(formatShares(miner.acceptedShares)),
-    cell(formatShares(miner.rejectedShares)), cell(formatBestShare(miner.bestShareAllTime)), pool, status);
+    cell(formatShares(miner.rejectedShares)),
+    cell(formatBestShare(miner.bestShareAllTime), miner.bestShareAllTime === null ? null : miner.bestShareScope),
+    pool, status);
   return row;
 }
 

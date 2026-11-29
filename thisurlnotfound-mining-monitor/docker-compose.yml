@@ -5,7 +5,7 @@ services:
       APP_PORT: 3248
 
   web:
-    image: ghcr.io/thisurlnotfound/mining-monitor:0.1.4
+    image: ghcr.io/thisurlnotfound/mining-monitor:0.1.5
     command: ["node", "umbrel-proxy.mjs"]
     environment:
       MINER_SOCKET_PATH: /run/mining-monitor/dashboard.sock
@@ -20,14 +20,16 @@ services:
     security_opt: ["no-new-privileges:true"]
 
   collector:
-    image: ghcr.io/thisurlnotfound/mining-monitor:0.1.4
+    image: ghcr.io/thisurlnotfound/mining-monitor:0.1.5
     network_mode: host
     environment:
       MINER_SOCKET_PATH: /run/mining-monitor/dashboard.sock
       MINER_SUBNETS: ${MINER_SUBNETS:-}
       MINER_STATUS_PATH: ${MINER_STATUS_PATH:-}
+      AVALON_HISTORY_PATH: /var/lib/mining-monitor/avalon-best.json
     volumes:
       - socket:/run/mining-monitor
+      - history:/var/lib/mining-monitor
     init: true
     restart: on-failure
     read_only: true
@@ -36,3 +38,4 @@ services:
 
 volumes:
   socket:
+  history:
