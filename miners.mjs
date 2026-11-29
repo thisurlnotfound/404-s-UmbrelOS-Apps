@@ -99,6 +99,8 @@ export function normalizeMiner(raw, ip) {
   const hashrate = hashTh ?? (hashGh === null ? null : hashGh / 1000);
   const temperature = number(stats.asicTemp, stats.asic_temp, stats.asic_temp_c, stats.chipTemp,
     stats.temperature?.asic, stats.temperature, stats.temp, stats.tempC, stats.temp_c);
+  const acceptedShares = number(stats.accepted_shares, stats.sharesAccepted, stats.acceptedShares);
+  const rejectedShares = number(stats.rejected_shares, stats.sharesRejected, stats.rejectedShares);
   const poolList = [stats.pools, root.pools, stats.stratum?.pools].find(Array.isArray) ?? [];
   const pools = poolList.filter(pool => pool?.connected === true || pool?.active === true ||
     /^(connected|mining|active)$/i.test(pool?.state ?? pool?.status ?? ''))
@@ -113,7 +115,7 @@ export function normalizeMiner(raw, ip) {
   if (connected !== false && active) pools.push(active);
   if (connected === true && pools.length === 0 && configured) pools.push(configured);
   if (hashrate === null || hashrate < 0 ||
-      !(harlo || model || configured || pools.length || temperature !== null && number(stats.sharesAccepted) !== null)) {
+      !(harlo || model || configured || pools.length || temperature !== null && acceptedShares !== null)) {
     return null;
   }
   return {
@@ -124,6 +126,8 @@ export function normalizeMiner(raw, ip) {
     version: value(stats.firmware_version, system.version, system.firmwareVersion, root.version),
     hashrate,
     temperature,
+    acceptedShares: Number.isSafeInteger(acceptedShares) && acceptedShares >= 0 ? acceptedShares : null,
+    rejectedShares: Number.isSafeInteger(rejectedShares) && rejectedShares >= 0 ? rejectedShares : null,
     pools: [...new Set(pools)],
     configuredPool: configured ?? poolAddress(stats.pool ?? root.pool),
     poolConnected: connected,

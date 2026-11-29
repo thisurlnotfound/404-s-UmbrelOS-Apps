@@ -1,6 +1,6 @@
 # Mining Monitor for umbrelOS
 
-Mining Monitor discovers miners over local HTTP and displays hashrate, ASIC temperature, pool and reachability. The dashboard shows the latest Kraken BTC/USD quote and three days of hourly closes. Miner requests are read-only. Market data is the only outbound internet request made by the running app.
+Mining Monitor discovers miners over local HTTP and displays hashrate, ASIC temperature, accepted and rejected shares, pool and reachability. The dashboard shows the latest Kraken BTC/USD quote and three days of hourly closes. Miner requests are read-only. Market data is the only outbound internet request made by the running app.
 
 ## Install on Umbrel
 
@@ -8,7 +8,7 @@ Mining Monitor discovers miners over local HTTP and displays hashrate, ASIC temp
 
 Add `https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps` under **App Store → ⋯ → Community App Stores**, open the **404** store, and install **Mining Monitor**. The community package uses Umbrel's app proxy for the dashboard. The collector uses host networking to identify your LAN and passes dashboard traffic through a Unix socket shared with the web container.
 
-The store install requires the public `ghcr.io/thisurlnotfound/mining-monitor:0.1.1` image. The **Publish Mining Monitor image** workflow tests the container and publishes the Linux AMD64 and ARM64 variants.
+The store install requires the public `ghcr.io/thisurlnotfound/mining-monitor:0.1.2` image. The **Publish Mining Monitor image** workflow tests the container and publishes the Linux AMD64 and ARM64 variants.
 
 ### Standalone Docker Compose
 

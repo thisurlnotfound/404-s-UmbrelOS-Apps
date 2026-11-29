@@ -5,7 +5,7 @@ services:
       APP_PORT: 3248
 
   web:
-    image: ghcr.io/thisurlnotfound/mining-monitor:0.1.1
+    image: ghcr.io/thisurlnotfound/mining-monitor:0.1.2
     command: ["node", "umbrel-proxy.mjs"]
     environment:
       MINER_SOCKET_PATH: /run/mining-monitor/dashboard.sock
@@ -20,7 +20,7 @@ services:
     security_opt: ["no-new-privileges:true"]
 
   collector:
-    image: ghcr.io/thisurlnotfound/mining-monitor:0.1.1
+    image: ghcr.io/thisurlnotfound/mining-monitor:0.1.2
     network_mode: host
     environment:
       MINER_SOCKET_PATH: /run/mining-monitor/dashboard.sock

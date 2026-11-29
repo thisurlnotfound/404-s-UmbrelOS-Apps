@@ -1,5 +1,6 @@
 const byId = id => document.getElementById(id);
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const shareCount = new Intl.NumberFormat();
 const axisPrice = new Intl.NumberFormat('en-US', {
   style: 'currency', currency: 'USD', maximumFractionDigits: 0,
 });
@@ -58,7 +59,9 @@ function minerRow(miner) {
   const status = cell(miner.online ? 'Online' : 'Offline',
     miner.online ? null : 'Last seen ' + dateTime.format(miner.seenAt));
   status.className = miner.online ? 'online' : 'offline';
-  row.append(identity, cell(rate), cell(temperature), pool, status);
+  const formatShares = count => count == null ? '—' : shareCount.format(count);
+  row.append(identity, cell(rate), cell(temperature), cell(formatShares(miner.acceptedShares)),
+    cell(formatShares(miner.rejectedShares)), pool, status);
   return row;
 }
 
