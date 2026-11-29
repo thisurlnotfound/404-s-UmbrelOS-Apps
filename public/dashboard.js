@@ -38,6 +38,17 @@ function cell(text, detail) {
   return td;
 }
 
+function formatShares(value) {
+  return value == null ? '—' : shareCount.format(value);
+}
+
+function formatBestShare(value) {
+  if (value >= 1e12) return (value / 1e12).toFixed(2) + 'T';
+  if (value >= 1e9) return (value / 1e9).toFixed(2) + 'G';
+  if (value >= 1e6) return (value / 1e6).toFixed(2) + 'M';
+  return formatShares(value);
+}
+
 function minerRow(miner) {
   const row = document.createElement('tr');
   const identity = cell('', [miner.ip, miner.model !== miner.name && miner.model, miner.firmware, miner.version]
@@ -60,9 +71,8 @@ function minerRow(miner) {
     miner.online ? null : 'Last seen ' + dateTime.format(miner.seenAt));
   status.className = miner.online ? 'online' : 'offline';
   pool.className = 'pool';
-  const formatShares = value => value == null ? '—' : shareCount.format(value);
   row.append(identity, cell(rate), cell(temperature), cell(formatShares(miner.acceptedShares)),
-    cell(formatShares(miner.rejectedShares)), cell(formatShares(miner.bestShareAllTime)), pool, status);
+    cell(formatShares(miner.rejectedShares)), cell(formatBestShare(miner.bestShareAllTime)), pool, status);
   return row;
 }
 
