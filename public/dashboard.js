@@ -52,8 +52,9 @@ function minerRow(miner) {
   const temperature = miner.temperature === null ? '—' : miner.temperature.toFixed(1) + ' °C';
   const pool = miner.pools.length
     ? cell(miner.pools.join(', '), miner.online ? 'Connected' : 'Last connected')
-    : cell(miner.configuredPool ?? '—', miner.poolConnected === false ? 'Disconnected'
-      : miner.configuredPool ? 'Configured' : null);
+    : miner.online && miner.poolConnected === true ? cell('—', 'Connected · host unavailable')
+      : cell(miner.configuredPool ?? '—', miner.online && miner.poolConnected === false ? 'Disconnected'
+        : miner.configuredPool ? 'Configured' : null);
   const status = cell(miner.online ? 'Online' : 'Offline',
     miner.online ? null : 'Last seen ' + dateTime.format(miner.seenAt));
   status.className = miner.online ? 'online' : 'offline';

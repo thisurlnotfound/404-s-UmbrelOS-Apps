@@ -8,7 +8,7 @@ Mining Monitor discovers miners over local HTTP and displays hashrate, ASIC temp
 
 Add `https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps` under **App Store → ⋯ → Community App Stores**, open the **404** store, and install **Mining Monitor**. The community package uses Umbrel's app proxy for the dashboard. The collector uses host networking to identify your LAN and passes dashboard traffic through a Unix socket shared with the web container.
 
-The store install requires the public `ghcr.io/thisurlnotfound/mining-monitor:0.1.0` image. The **Publish Mining Monitor image** workflow tests the container and publishes the Linux AMD64 and ARM64 variants. On the first publication, change the GHCR package visibility to **Public** so Umbrel can pull it.
+The store install requires the public `ghcr.io/thisurlnotfound/mining-monitor:0.1.1` image. The **Publish Mining Monitor image** workflow tests the container and publishes the Linux AMD64 and ARM64 variants.
 
 ### Standalone Docker Compose
 
@@ -35,7 +35,7 @@ The container uses host networking to detect the Umbrel's private IPv4 subnets. 
 # MINER_STATUS_PATH=/api/status
 ```
 
-The collector tries `/api/system/info`, `/api/v1/status`, and `/api/v1/system/info` on miner port 80. The firmware must expose a reachable JSON status response with mining telemetry. A pool is marked **Connected** when the miner identifies it as active or supplies a positive connection flag. A known endpoint without connection evidence is labeled **Configured**. Fields the firmware does not provide show a dash.
+The collector tries HarloOS's `/api/telemetry` first, followed by `/api/system/info`, `/api/v1/status`, and `/api/v1/system/info` on miner port 80. For HarloOS telemetry, it also reads `/api/pools` for active pool hostnames and ports. A pool is marked **Connected** when the miner identifies it as active or supplies a positive connection flag. A known endpoint without connection evidence is labeled **Configured**. Fields the firmware does not provide show a dash.
 
 If no miners appear, confirm that the Umbrel can reach the miner's web dashboard and that the subnet containing the miner is included. Check app logs with `sudo docker compose logs --tail=100 mining-monitor`. The dashboard requires internet access from the Umbrel for live market data. It keeps the last available quote and chart during a temporary Kraken outage and marks them when stale.
 

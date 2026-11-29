@@ -6,6 +6,7 @@ on:
     paths:
       - Dockerfile
       - miners.mjs
+      - miners.test.mjs
       - server.mjs
       - umbrel-proxy.mjs
       - public/**
@@ -21,6 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Test miner discovery and telemetry
+        run: node --test miners.test.mjs
       - name: Test the collector and web relay
         run: |
           docker build -t mining-monitor:test .
@@ -51,5 +54,5 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/thisurlnotfound/mining-monitor:0.1.0
+          tags: ghcr.io/thisurlnotfound/mining-monitor:0.1.1
           labels: org.opencontainers.image.source=https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps

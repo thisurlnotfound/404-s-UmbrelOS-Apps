@@ -71,6 +71,17 @@ function poolAddress(pool, port) {
   }
 }
 
+function harloPoolStatus(rows) {
+  const configuredPool = rows.map(pool => poolAddress(pool)).find(Boolean) ?? null;
+  const active = rows.filter(pool => pool?.connected !== false &&
+    (pool?.active_endpoint === 'primary' || pool?.active_endpoint === 'backup'));
+  const pools = active.map(pool =>
+    poolAddress(pool.active_endpoint === 'backup' ? pool.backup : pool)).filter(Boolean);
+  const poolConnected = active.length > 0 ? true
+    : rows.some(pool => pool?.active_endpoint === 'offline' || pool?.connected === false) ? false : null;
+  return { pools: [...new Set(pools)], configuredPool, poolConnected };
+}
+
 export function normalizeMiner(raw, ip) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const root = raw.data ?? raw;
@@ -78,7 +89,9 @@ export function normalizeMiner(raw, ip) {
   const system = { ...root, ...(root.system ?? root.device) };
   const model = value(system.model, system.deviceModel, system.board, system.ASICModel, system.asicModel);
   const firmware = value(system.firmware?.name, system.firmware, system.firmwareName, root.os, system.os);
-  const harlo = [firmware, system.version, system.hostname, root.firmwareVersion]
+  const harloTelemetry = typeof stats.miner_name === 'string' &&
+    typeof stats.firmware_version === 'string' && number(stats.hashrate_ghs) !== null;
+  const harlo = harloTelemetry || [firmware, system.version, system.hostname, root.firmwareVersion]
     .some(text => typeof text === 'string' && /harlo/i.test(text));
   const hashTh = number(stats.hashrateTHs, stats.hashrate_ths, stats.hashrate_th, stats.hashrateTH);
   const hashGh = number(stats.hashrateGhs, stats.hashrateGHs, stats.hashrate_ghs, stats.hashrate_gh,
@@ -105,10 +118,10 @@ export function normalizeMiner(raw, ip) {
   }
   return {
     ip,
-    name: value(system.hostname, root.hostname, system.name, model) ?? ip,
+    name: value(stats.miner_name, system.hostname, root.hostname, system.name, model) ?? ip,
     model,
     firmware: harlo ? 'HarloOS' : firmware,
-    version: value(system.version, system.firmwareVersion, root.version),
+    version: value(stats.firmware_version, system.version, system.firmwareVersion, root.version),
     hashrate,
     temperature,
     pools: [...new Set(pools)],
@@ -116,6 +129,8 @@ export function normalizeMiner(raw, ip) {
     poolConnected: connected,
     seenAt: Date.now(),
     online: true,
+    ...(harloTelemetry && poolList.some(pool => typeof pool?.active_endpoint === 'string')
+      ? harloPoolStatus(poolList) : {}),
   };
 }
 
@@ -137,7 +152,8 @@ export async function readJson(url, timeout, maxBytes = 128 * 1024) {
 
 export function createFleet(targets, statusPath, probe = readJson) {
   const miners = new Map();
-  const paths = [...new Set([statusPath, '/api/system/info', '/api/v1/status', '/api/v1/system/info'].filter(Boolean))];
+  const paths = [...new Set([statusPath, '/api/telemetry', '/api/system/info',
+    '/api/v1/status', '/api/v1/system/info'].filter(Boolean))];
   let operation;
   let scanning = false;
   let lastScan = null;
@@ -149,6 +165,16 @@ export function createFleet(targets, statusPath, probe = readJson) {
       try {
         const miner = normalizeMiner(await probe('http://' + ip + path, timeout), ip);
         if (miner) {
+          if (path === '/api/telemetry' && miner.firmware === 'HarloOS') {
+            try {
+              const configuration = await probe('http://' + ip + '/api/pools', timeout);
+              if (Array.isArray(configuration?.pools)) {
+                Object.assign(miner, harloPoolStatus(configuration.pools));
+              }
+            } catch {
+              // Pool details are optional. Keep the miner's telemetry when they are unavailable.
+            }
+          }
           miners.set(ip, { path, miner });
           return;
         }
