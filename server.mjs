@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { lstat, readFile, unlink } from 'node:fs/promises';
 import { createFleet, discoveryTargets, openAvalonHistory, readJson } from './miners.mjs';
+import { openKryptex, parseKryptexAccounts } from './kryptex.mjs';
 
 const hour = 3600;
 let market = { price: null, prices: [], quoteAt: null, historyAt: null };
@@ -55,6 +56,7 @@ if (customPath && !/^\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+$/i.test(customPath)) {
 const targets = discoveryTargets(process.env.MINER_SUBNETS);
 const recordAvalonBest = await openAvalonHistory(process.env.AVALON_HISTORY_PATH);
 const fleet = createFleet(targets, customPath, readJson, { recordAvalonBest });
+const kryptex = await openKryptex(process.env.KRYPTEX_SETTINGS_PATH);
 const assets = new Map(await Promise.all([
   ['/', 'index.html', 'text/html'],
   ['/dashboard.js', 'dashboard.js', 'text/javascript'],
@@ -63,7 +65,7 @@ const assets = new Map(await Promise.all([
   [route, { type: type + '; charset=utf-8', body: await readFile(new URL('./public/' + file, import.meta.url)) }])));
 
 let lastManualScan = 0;
-createServer((request, response) => {
+createServer(async (request, response) => {
   const { url, method } = request;
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('Cache-Control', 'no-store');
@@ -76,6 +78,31 @@ createServer((request, response) => {
   if (method === 'GET' && url === '/api/health') return json(200, { ok: true });
   if (method === 'GET' && url === '/api/fleet') return json(200, fleet.snapshot());
   if (method === 'GET' && url === '/api/market') return json(200, market);
+  if (method === 'GET' && url === '/api/kryptex') return json(200, kryptex.snapshot());
+  if (method === 'POST' && url === '/api/kryptex') {
+    if (request.headers['x-mining-monitor'] !== 'kryptex') return json(403, { error: 'Open the dashboard to edit Kryptex settings.' });
+    let accounts;
+    try {
+      let body = '';
+      request.setEncoding('utf8');
+      for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+        body += chunk;
+        if (body.length > 2500) {
+          request.resume();
+          return json(413, { error: 'Enter up to 10 pool accounts.' });
+        }
+      }
+      accounts = parseKryptexAccounts(body);
+    } catch (error) {
+      return json(400, { error: error.message });
+    }
+    try {
+      if (!await kryptex.configure(accounts)) return json(409, { error: 'A settings update is in progress. Try again.' });
+      return json(200, kryptex.snapshot());
+    } catch {
+      return json(500, { error: 'Could not save Kryptex settings.' });
+    }
+  }
   if (method === 'POST' && url === '/api/scan') {
     if (request.headers['x-mining-monitor'] !== 'scan') return json(403, { error: 'Open the dashboard to start discovery.' });
     const now = Date.now();
@@ -95,7 +122,9 @@ createServer((request, response) => {
   console.info('Mining Monitor on ' + (socketPath || 'port ' + port) + ' with ' + targets.length + ' discovery targets');
   void fleet.discover();
   void refreshMarket(true);
+  void kryptex.refresh();
   setInterval(() => void fleet.refresh(), 15000);
+  setInterval(() => void kryptex.refresh(), 60000);
   setInterval(() => void fleet.discover(), 5 * 60000);
   let marketTick = 0;
   setInterval(() => void refreshMarket(++marketTick % 5 === 0), 60000);

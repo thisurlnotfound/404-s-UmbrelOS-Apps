@@ -1,6 +1,8 @@
 const byId = id => document.getElementById(id);
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const shareCount = new Intl.NumberFormat();
+const dailyRevenue = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 4 });
+const shortHashrate = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const axisPrice = new Intl.NumberFormat('en-US', {
   style: 'currency', currency: 'USD', maximumFractionDigits: 0,
 });
@@ -239,7 +241,81 @@ async function updateMarket() {
     if (!points.length) byId('chart-message').textContent = 'Price history unavailable. Retrying…';
   }
 }
+const kryptexAccounts = byId('kryptex-accounts');
+const kryptexSave = byId('kryptex-save');
+let kryptexSettingsDirty = false;
+let kryptexSaving = false;
+
+function formatPoolHashrate(hashrate) {
+  if (hashrate === null) return '—';
+  const units = ['H/s', 'kH/s', 'MH/s', 'GH/s', 'TH/s', 'PH/s', 'EH/s'];
+  let unit = 0;
+  while (hashrate >= 1000 && unit < units.length - 1) {
+    hashrate /= 1000;
+    unit++;
+  }
+  return shortHashrate.format(hashrate) + ' ' + units[unit];
+}
+
+function renderKryptex(data) {
+  if (!kryptexSettingsDirty && !kryptexSaving) kryptexAccounts.value = data.configuration;
+  kryptexSave.disabled = kryptexSaving;
+  byId('kryptex-status').textContent = !data.configuration ? 'Add a pool account to see its workers.'
+    : data.failed ? data.failed + ' pool account(s) unavailable. Retrying…'
+      : data.loading && !data.workers.length ? 'Fetching Kryptex workers…'
+        : data.workers.length ? data.workers.length + (data.workers.length === 1 ? ' worker' : ' workers')
+          : 'Kryptex returned no active workers for these accounts.';
+  const rows = data.workers.map(worker => {
+    const row = document.createElement('tr');
+    const details = [worker.coin, worker.scheme, worker.stale ? 'Last available reading' : null].filter(Boolean);
+    row.append(cell(worker.worker, details.join(' · ')), cell(formatPoolHashrate(worker.hashrate)),
+      cell(worker.estimate === null ? '—' : dailyRevenue.format(worker.estimate) + ' ' + worker.coin),
+      cell(formatShares(worker.accepted)), cell(formatShares(worker.rejected)));
+    return row;
+  });
+  byId('kryptex-workers').replaceChildren(...rows);
+  byId('kryptex-table').hidden = rows.length === 0;
+  byId('kryptex-note').hidden = rows.length === 0;
+}
+
+async function updateKryptex() {
+  if (kryptexSaving) return;
+  try {
+    const data = await api('/api/kryptex');
+    if (!kryptexSaving) renderKryptex(data);
+  } catch {
+    byId('kryptex-status').textContent = 'Could not load Kryptex workers. Retrying…';
+  }
+}
+kryptexAccounts.addEventListener('input', () => { kryptexSettingsDirty = true; });
+byId('kryptex-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (kryptexSaving) return;
+  kryptexSaving = true;
+  kryptexSave.disabled = true;
+  kryptexAccounts.readOnly = true;
+  const errorMessage = byId('kryptex-error');
+  errorMessage.hidden = true;
+  try {
+    const data = await api('/api/kryptex', { method: 'POST',
+      headers: { 'X-Mining-Monitor': 'kryptex', 'Content-Type': 'text/plain; charset=utf-8' },
+      body: kryptexAccounts.value });
+    kryptexSettingsDirty = false;
+    kryptexSaving = false;
+    renderKryptex(data);
+  } catch (error) {
+    errorMessage.textContent = error.message;
+    errorMessage.hidden = false;
+  } finally {
+    kryptexSaving = false;
+    kryptexSave.disabled = false;
+    kryptexAccounts.readOnly = false;
+  }
+});
+
 void updateFleet();
+void updateKryptex();
 void updateMarket();
 setInterval(updateFleet, 3000);
+setInterval(updateKryptex, 5000);
 setInterval(updateMarket, 15000);

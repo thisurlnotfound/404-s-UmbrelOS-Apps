@@ -7,6 +7,8 @@ on:
       - Dockerfile
       - miners.mjs
       - miners.test.mjs
+      - kryptex.mjs
+      - kryptex.test.mjs
       - server.mjs
       - umbrel-proxy.mjs
       - public/**
@@ -23,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Test miner discovery and telemetry
-        run: node --test miners.test.mjs
+        run: node --test miners.test.mjs kryptex.test.mjs
       - name: Test the collector and web relay
         run: |
           docker build -t mining-monitor:test .
@@ -42,6 +44,10 @@ jobs:
             exit 1
           fi
           curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'Last 3 days'
+          curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'Kryptex workers'
+          curl --fail --silent --show-error http://127.0.0.1:3248/api/kryptex | grep -F '"workers":[]'
+          curl --fail --silent --show-error -X POST -H 'X-Mining-Monitor: kryptex' --data '' \
+            http://127.0.0.1:3248/api/kryptex | grep -F '"configuration":""'
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -54,5 +60,5 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/thisurlnotfound/mining-monitor:0.1.5
+          tags: ghcr.io/thisurlnotfound/mining-monitor:0.1.6
           labels: org.opencontainers.image.source=https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps

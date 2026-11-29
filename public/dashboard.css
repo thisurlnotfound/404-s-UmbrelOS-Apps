@@ -44,6 +44,21 @@ a { color: inherit; text-underline-offset: .24em; }
 .online { color: #92e0b1; }
 .offline, .error { color: #ffb498; }
 .empty { padding: 1.25rem; color: var(--muted); }
+.kryptex-settings { margin-block: 1rem; padding: 1rem; }
+.kryptex-settings summary { cursor: pointer; font-weight: 650; }
+.kryptex-settings form { margin-top: .9rem; }
+.kryptex-settings textarea {
+  display: block;
+  width: min(100%, 42rem);
+  margin-block: .6rem;
+  padding: .6rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #101114;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
 [hidden] { display: none !important; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 700px) {
