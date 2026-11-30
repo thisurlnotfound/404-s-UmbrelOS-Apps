@@ -17,11 +17,15 @@ const telemetry = {
   pools: [{ slot: 1, active_endpoint: 'primary' }],
 };
 
-test('discovers HarloOS telemetry and resolves active primary and backup pools', async () => {
+test('uses the HarloOS device ID for the name and resolves active pools', async () => {
+  let updatesAvailable = true;
   const fleet = createFleet([ip], null, async url => {
     switch (new URL(url).pathname) {
       case '/api/telemetry':
         return telemetry;
+      case '/api/updates':
+        if (!updatesAvailable) throw new Error('HTTP 503');
+        return { device_id: ' Garage Harlo ' };
       case '/api/pools':
         return { pools: [
           { slot: 1, host: 'primary.example', port: 3333, user: 'private-worker',
@@ -36,7 +40,7 @@ test('discovers HarloOS telemetry and resolves active primary and backup pools',
   });
   await fleet.discover();
   const [miner] = fleet.snapshot().miners;
-  assert.equal(miner.name, 'Test miner');
+  assert.equal(miner.name, 'Garage Harlo');
   assert.equal(miner.firmware, 'HarloOS');
   assert.equal(miner.version, '0.2.101');
   assert.equal(miner.hashrate, 1.0772);
@@ -48,15 +52,19 @@ test('discovers HarloOS telemetry and resolves active primary and backup pools',
   assert.deepEqual(miner.pools, ['primary.example:3333', 'backup.example:4444']);
   assert.equal(miner.poolConnected, true);
   assert.doesNotMatch(JSON.stringify(miner), /private-worker/);
+  updatesAvailable = false;
+  await fleet.refresh();
+  assert.equal(fleet.snapshot().miners[0].name, 'Garage Harlo');
 });
 
-test('keeps HarloOS telemetry when the pool endpoint is unavailable', async () => {
+test('keeps the HarloOS telemetry name and readings when optional endpoints are unavailable', async () => {
   const fleet = createFleet([ip], null, async url => {
     if (url.endsWith('/api/telemetry')) return { ...telemetry, hashrate_ghs: 0 };
     throw new Error('HTTP 404');
   });
   await fleet.discover();
   const [miner] = fleet.snapshot().miners;
+  assert.equal(miner.name, 'Test miner');
   assert.equal(miner.online, true);
   assert.equal(miner.hashrate, 0);
   assert.equal(miner.poolConnected, true);
