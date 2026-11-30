@@ -83,13 +83,13 @@ function formatBestShare(value) {
 
 function minerRow(miner) {
   const row = document.createElement('tr');
-  const identity = cell('', [miner.ip, miner.model !== miner.name && miner.model, miner.firmware, miner.version]
+  const identity = cell('', [miner.model !== miner.name && miner.model, miner.firmware, miner.version]
     .filter(Boolean).join(' · '));
   const link = document.createElement('a');
   link.href = 'http://' + miner.ip + '/';
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
-  link.textContent = miner.name;
+  link.textContent = miner.name && miner.name !== miner.ip ? miner.name : 'Unnamed miner';
   identity.prepend(link);
   const rate = formatMinerHashrate(miner.hashrate);
   const formatTemperature = value => value == null ? '—' : value.toFixed(1) + ' °C';
@@ -132,7 +132,8 @@ async function updateFleet() {
           if (old.textContent === td.textContent && old.className === td.className) continue;
           if (i === 0) {
             old.firstChild.textContent = td.firstChild.textContent;
-            old.lastChild.textContent = td.lastChild.textContent;
+            old.children[1]?.remove();
+            if (td.children[1]) old.append(td.children[1]);
           } else old.replaceWith(td);
         }
       } else current.replaceWith(row);

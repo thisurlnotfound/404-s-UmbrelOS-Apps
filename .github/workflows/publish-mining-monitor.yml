@@ -64,5 +64,5 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/thisurlnotfound/mining-monitor:0.1.11
+          tags: ghcr.io/thisurlnotfound/mining-monitor:0.1.12
           labels: org.opencontainers.image.source=https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps
