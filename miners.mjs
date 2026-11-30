@@ -306,19 +306,17 @@ export function createFleet(targets, statusPath, probe = readJson,
       try {
         const miner = normalizeMiner(await probe('http://' + ip + path, timeout), ip);
         if (miner) {
-          let deviceId;
-          if (miner.firmware === 'HarloOS') {
-            const [updates, pools] = await Promise.allSettled([
-              probe('http://' + ip + '/api/updates', timeout),
-              path === '/api/telemetry' ? probe('http://' + ip + '/api/pools', timeout) : null,
-            ]);
-            deviceId = value(updates.value?.device_id, known?.deviceId);
-            if (deviceId) miner.name = deviceId;
-            if (Array.isArray(pools.value?.pools)) {
-              Object.assign(miner, harloPoolStatus(pools.value.pools));
+          if (path === '/api/telemetry' && miner.firmware === 'HarloOS') {
+            try {
+              const configuration = await probe('http://' + ip + '/api/pools', timeout);
+              if (Array.isArray(configuration?.pools)) {
+                Object.assign(miner, harloPoolStatus(configuration.pools));
+              }
+            } catch {
+              // Pool details are optional. Keep the miner's telemetry when they are unavailable.
             }
           }
-          miners.set(ip, { path, miner, deviceId });
+          miners.set(ip, { path, miner });
           return;
         }
       } catch (error) {

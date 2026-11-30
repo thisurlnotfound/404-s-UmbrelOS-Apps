@@ -8,7 +8,7 @@ Mining Monitor discovers local miners and displays hashrate, ASIC and VR tempera
 
 Add `https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps` under **App Store → ⋯ → Community App Stores**, open the **404** store, and install **Mining Monitor**. The community package uses Umbrel's app proxy for the dashboard. The collector uses host networking to identify your LAN and passes dashboard traffic through a Unix socket shared with the web container.
 
-The store install requires the public `ghcr.io/thisurlnotfound/mining-monitor:0.1.13` image. The **Publish Mining Monitor image** workflow tests the container and publishes the Linux AMD64 and ARM64 variants.
+The store install requires the public `ghcr.io/thisurlnotfound/mining-monitor:0.1.14` image. The **Publish Mining Monitor image** workflow tests the container and publishes the Linux AMD64 and ARM64 variants.
 
 ### Standalone Docker Compose
 
@@ -35,7 +35,7 @@ The container uses host networking to detect the Umbrel's private IPv4 subnets. 
 # MINER_STATUS_PATH=/api/status
 ```
 
-The collector tries HarloOS's `/api/telemetry` first, followed by `/api/system/info`, `/api/v1/status`, and `/api/v1/system/info` on miner port 80. For HarloOS, the display name comes from `device_id` in `/api/updates` when available. The collector also reads `/api/pools` for active pool hostnames and ports. A pool is marked **Connected** when the miner identifies it as active or supplies a positive connection flag. A known endpoint without connection evidence is labeled **Configured**. Fields the firmware does not provide show a dash.
+The collector tries HarloOS's `/api/telemetry` first, followed by `/api/system/info`, `/api/v1/status`, and `/api/v1/system/info` on miner port 80. For HarloOS, the display name comes from `miner_name` in `/api/telemetry` when available. The collector also reads `/api/pools` for active pool hostnames and ports. A pool is marked **Connected** when the miner identifies it as active or supplies a positive connection flag. A known endpoint without connection evidence is labeled **Configured**. Fields the firmware does not provide show a dash.
 
 Avalon discovery uses the read-only cgminer API on TCP port 4028. It uses the same table as HarloOS and requires the port to be reachable from Umbrel. Avalon reports a best share for its current mining session. Mining Monitor saves the highest value it has observed for each Avalon across app and miner restarts and labels it **Best observed**.
 

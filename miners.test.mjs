@@ -17,15 +17,15 @@ const telemetry = {
   pools: [{ slot: 1, active_endpoint: 'primary' }],
 };
 
-test('uses the HarloOS device ID for the name and resolves active pools', async () => {
-  let updatesAvailable = true;
+test('uses the HarloOS telemetry name and resolves active pools without querying updates', async () => {
+  let minerName = telemetry.miner_name;
+  const paths = [];
   const fleet = createFleet([ip], null, async url => {
-    switch (new URL(url).pathname) {
+    const path = new URL(url).pathname;
+    paths.push(path);
+    switch (path) {
       case '/api/telemetry':
-        return telemetry;
-      case '/api/updates':
-        if (!updatesAvailable) throw new Error('HTTP 503');
-        return { device_id: ' Garage Harlo ' };
+        return { ...telemetry, miner_name: minerName };
       case '/api/pools':
         return { pools: [
           { slot: 1, host: 'primary.example', port: 3333, user: 'private-worker',
@@ -40,7 +40,7 @@ test('uses the HarloOS device ID for the name and resolves active pools', async 
   });
   await fleet.discover();
   const [miner] = fleet.snapshot().miners;
-  assert.equal(miner.name, 'Garage Harlo');
+  assert.equal(miner.name, 'Test miner');
   assert.equal(miner.firmware, 'HarloOS');
   assert.equal(miner.version, '0.2.101');
   assert.equal(miner.hashrate, 1.0772);
@@ -52,9 +52,10 @@ test('uses the HarloOS device ID for the name and resolves active pools', async 
   assert.deepEqual(miner.pools, ['primary.example:3333', 'backup.example:4444']);
   assert.equal(miner.poolConnected, true);
   assert.doesNotMatch(JSON.stringify(miner), /private-worker/);
-  updatesAvailable = false;
+  minerName = 'Renamed miner';
   await fleet.refresh();
-  assert.equal(fleet.snapshot().miners[0].name, 'Garage Harlo');
+  assert.equal(fleet.snapshot().miners[0].name, 'Renamed miner');
+  assert.deepEqual(paths, ['/api/telemetry', '/api/pools', '/api/telemetry', '/api/pools']);
 });
 
 test('keeps the HarloOS telemetry name and readings when optional endpoints are unavailable', async () => {
