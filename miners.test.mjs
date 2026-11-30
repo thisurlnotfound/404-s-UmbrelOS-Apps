@@ -8,6 +8,7 @@ const telemetry = {
   firmware_version: '0.2.101',
   hashrate_ghs: 1077.2,
   asic_temp_c: 59,
+  vr_temp_c: 65.8,
   accepted_shares: 32814,
   rejected_shares: 0,
   best_share_all_time: 13131928.8,
@@ -40,6 +41,7 @@ test('discovers HarloOS telemetry and resolves active primary and backup pools',
   assert.equal(miner.version, '0.2.101');
   assert.equal(miner.hashrate, 1.0772);
   assert.equal(miner.temperature, 59);
+  assert.equal(miner.vrTemperature, 65.8);
   assert.equal(miner.acceptedShares, 32814);
   assert.equal(miner.rejectedShares, 0);
   assert.equal(miner.bestShareAllTime, 13131928.8);
@@ -109,6 +111,7 @@ test('discovers Avalon and HarloOS in one fleet and keeps the Avalon best share 
   assert.equal(avalon.name, 'Avalon Nano3s');
   assert.equal(avalon.hashrate.toFixed(4), '5.7559');
   assert.equal(avalon.temperature, 93);
+  assert.equal(avalon.vrTemperature, null);
   assert.equal(avalon.acceptedShares, 40808);
   assert.equal(avalon.rejectedShares, 0);
   assert.equal(avalon.bestShareAllTime, bestShare);

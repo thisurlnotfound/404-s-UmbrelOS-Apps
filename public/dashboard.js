@@ -69,7 +69,7 @@ function formatMinerHashrate(hashrate) {
 }
 
 function minerTotals(miners) {
-  return totalsRow(cell(formatMinerHashrate(sumMetric(miners, 'hashrate'))), cell(''),
+  return totalsRow(cell(formatMinerHashrate(sumMetric(miners, 'hashrate'))), cell(''), cell(''),
     cell(formatShares(sumMetric(miners, 'acceptedShares'))),
     cell(formatShares(sumMetric(miners, 'rejectedShares'))), cell(''), cell(''), cell(''));
 }
@@ -92,7 +92,7 @@ function minerRow(miner) {
   link.textContent = miner.name;
   identity.prepend(link);
   const rate = formatMinerHashrate(miner.hashrate);
-  const temperature = miner.temperature === null ? '—' : miner.temperature.toFixed(1) + ' °C';
+  const formatTemperature = value => value == null ? '—' : value.toFixed(1) + ' °C';
   const pool = miner.pools.length
     ? cell(miner.pools.join(', '), miner.online ? 'Connected' : 'Last connected')
     : miner.online && miner.poolConnected === true ? cell('—', 'Connected · host unavailable')
@@ -102,7 +102,8 @@ function minerRow(miner) {
     miner.online ? null : 'Last seen ' + dateTime.format(miner.seenAt));
   status.className = miner.online ? 'online' : 'offline';
   pool.className = 'pool';
-  row.append(identity, cell(rate), cell(temperature), cell(formatShares(miner.acceptedShares)),
+  row.append(identity, cell(rate), cell(formatTemperature(miner.temperature)),
+    cell(formatTemperature(miner.vrTemperature)), cell(formatShares(miner.acceptedShares)),
     cell(formatShares(miner.rejectedShares)),
     cell(formatBestShare(miner.bestShareAllTime), miner.bestShareAllTime === null ? null : miner.bestShareScope),
     pool, status);

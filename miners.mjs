@@ -101,6 +101,7 @@ export function normalizeMiner(raw, ip) {
   const hashrate = hashTh ?? (hashGh === null ? null : hashGh / 1000);
   const temperature = number(stats.asicTemp, stats.asic_temp, stats.asic_temp_c, stats.chipTemp,
     stats.temperature?.asic, stats.temperature, stats.temp, stats.tempC, stats.temp_c);
+  const vrTemperature = number(stats.vr_temp_c, stats.vrTemp, stats.vrTempC);
   const acceptedShares = number(stats.accepted_shares, stats.sharesAccepted, stats.acceptedShares);
   const rejectedShares = number(stats.rejected_shares, stats.sharesRejected, stats.rejectedShares);
   const bestShareAllTime = number(stats.best_share_all_time, stats.bestShareAllTime);
@@ -129,6 +130,7 @@ export function normalizeMiner(raw, ip) {
     version: value(stats.firmware_version, system.version, system.firmwareVersion, root.version),
     hashrate,
     temperature,
+    vrTemperature,
     acceptedShares: Number.isSafeInteger(acceptedShares) && acceptedShares >= 0 ? acceptedShares : null,
     rejectedShares: Number.isSafeInteger(rejectedShares) && rejectedShares >= 0 ? rejectedShares : null,
     bestShareAllTime: bestShareAllTime !== null && bestShareAllTime >= 0 ? bestShareAllTime : null,
@@ -235,6 +237,7 @@ export async function readAvalon(ip, timeout, request = readAvalonCommand) {
       version: value(version.LVERSION, version.CGMiner),
       hashrate,
       temperature: temperatures.length ? Math.max(...temperatures) : null,
+      vrTemperature: null,
       acceptedShares: count('Accepted'),
       rejectedShares: count('Rejected'),
       bestShareAllTime: best !== null && best >= 0 ? best : null,
