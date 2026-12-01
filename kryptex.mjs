@@ -66,20 +66,23 @@ export async function openKryptex(path, probe = readJson) {
   let saving = false;
   const request = route => probe(baseUrl + route, 8000, 512 * 1024);
 
-  function snapshot() {
-    const totals = new Map();
+  function snapshot(btcUsd = null) {
+    const balance = { btc: null, usd: null, incomplete: false };
     for (const [key, account] of accounts) {
-      const { coin = account.coin.toUpperCase(), amount = null } = balances.get(key) ?? {};
-      if (!totals.has(coin)) totals.set(coin, { coin, amount: null, incomplete: false });
-      const total = totals.get(coin);
-      if (amount === null) total.incomplete = true;
-      else total.amount = (total.amount ?? 0) + amount;
+      const { amount = null, priceUsd = null } = balances.get(key) ?? {};
+      const price = account.coin === 'btc' ? btcUsd : priceUsd;
+      const usd = amount === 0 ? 0 : amount === null || price === null ? null : amount * price;
+      const btc = account.coin === 'btc' ? amount : usd === 0 ? 0
+        : usd === null || !(btcUsd > 0) ? null : usd / btcUsd;
+      if (btc !== null) balance.btc = (balance.btc ?? 0) + btc;
+      if (usd !== null) balance.usd = (balance.usd ?? 0) + usd;
+      if (btc === null || usd === null) balance.incomplete = true;
     }
     return {
       configuration: [...accounts.keys()].join('\n'),
       loading: Boolean(pending),
       workers: [...readings.values()].flatMap(reading => reading.workers),
-      balances: [...totals.values()],
+      balance,
       failed: [...readings.values()].filter(reading => reading.failed).length,
     };
   }
@@ -94,9 +97,9 @@ export async function openKryptex(path, probe = readJson) {
       ])]));
     const balanceRequests = [...current].map(async ([key, account]) => {
       const route = '/' + account.coin + '/api/v1/miner/balance/' + encodeURIComponent(account.address);
-      const [balance, [pool]] = await Promise.all([request(route).catch(() => null), poolInfo.get(account.coin)]);
-      const coin = typeof pool?.ticker === 'string' ? pool.ticker.toUpperCase() : account.coin.toUpperCase();
-      if (accounts === current) balances.set(key, { coin, amount: nonNegative(balance?.total) });
+      const [balance, [, prices]] = await Promise.all([request(route).catch(() => null), poolInfo.get(account.coin)]);
+      const priceUsd = kryptexUsdPrices(prices).at(-1)?.[1] ?? null;
+      if (accounts === current) balances.set(key, { priceUsd, amount: nonNegative(balance?.total) });
     });
     const workerRequests = [...current].map(async ([key, account]) => {
       try {

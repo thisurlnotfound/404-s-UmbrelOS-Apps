@@ -94,7 +94,7 @@ createServer(async (request, response) => {
   if (method === 'GET' && url === '/api/health') return json(200, { ok: true });
   if (method === 'GET' && url === '/api/fleet') return json(200, fleet.snapshot());
   if (method === 'GET' && url === '/api/market') return json(200, market);
-  if (method === 'GET' && url === '/api/kryptex') return json(200, kryptex.snapshot());
+  if (method === 'GET' && url === '/api/kryptex') return json(200, kryptex.snapshot(market.price));
   if (method === 'POST' && url === '/api/kryptex') {
     if (request.headers['x-mining-monitor'] !== 'kryptex') return json(403, { error: 'Open the dashboard to edit Kryptex settings.' });
     let accounts;
@@ -114,7 +114,7 @@ createServer(async (request, response) => {
     }
     try {
       if (!await kryptex.configure(accounts)) return json(409, { error: 'A settings update is in progress. Try again.' });
-      return json(200, kryptex.snapshot());
+      return json(200, kryptex.snapshot(market.price));
     } catch {
       return json(500, { error: 'Could not save Kryptex settings.' });
     }

@@ -68,18 +68,23 @@ test('keeps worker metrics available when the USD price lookup fails', async () 
   assert.equal(monitor.snapshot().failed, 0);
 });
 
-test('shows pool balances by coin even when no workers are active', async () => {
+test('converts pool balances to BTC and USD even when no workers are active', async () => {
   const monitor = await openKryptex(null, async url => {
     if (url.endsWith('/balance/first')) return { total: '0.0001', confirmed: 0 };
     if (url.endsWith('/balance/second')) return { total: 0.0002 };
     if (url.endsWith('/balance/unavailable')) throw new Error('Balance unavailable');
-    if (url.endsWith('/balance/zero')) return { total: 0 };
+    if (url.endsWith('/balance/pearl')) return { total: 12 };
+    if (url.includes('/coin/prl/price/chart')) return [{ timestamp: 1000, price: 2 }];
     return { results: [] };
   });
-  await monitor.configure(parseKryptexAccounts('btc first\nbtc second\nbtc unavailable\nprl zero'));
+  await monitor.configure(parseKryptexAccounts('btc first\nbtc second\nbtc unavailable\nprl pearl'));
   await monitor.refresh();
-  const { workers, balances } = monitor.snapshot();
+  const { workers, balance } = monitor.snapshot(60000);
   assert.deepEqual(workers, []);
-  assert.deepEqual(balances.map(({ coin, amount, incomplete }) =>
-    [coin, amount.toFixed(4), incomplete]), [['BTC', '0.0003', true], ['PRL', '0.0000', false]]);
+  assert.equal(balance.btc.toFixed(8), '0.00070000');
+  assert.equal(balance.usd, 42);
+  assert.equal(balance.incomplete, true);
+  const withoutBitcoinQuote = monitor.snapshot().balance;
+  assert.equal(withoutBitcoinQuote.btc.toFixed(8), '0.00030000');
+  assert.equal(withoutBitcoinQuote.usd, 24);
 });
