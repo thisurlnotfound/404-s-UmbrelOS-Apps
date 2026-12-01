@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings · Mining Monitor</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script type="module" src="/settings.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap brand"><span class="mark" aria-hidden="true">₿</span><span>Mining Monitor</span><a class="top-link" href="/">Dashboard</a></div>
+  </header>
+  <main class="wrap settings">
+    <h1>Settings</h1>
+    <section class="card settings-card" aria-labelledby="wallet-title">
+      <h2 id="wallet-title">Bitcoin wallet</h2>
+      <form id="wallet-form">
+        <label for="wallet-address">Bitcoin address</label>
+        <p class="muted" id="wallet-help">Enter the public Bitcoin address to track. Clear it and save to stop tracking.</p>
+        <input id="wallet-address" type="text" maxlength="90" spellcheck="false" autocomplete="off" aria-describedby="wallet-help" disabled>
+        <button type="submit" disabled>Save address</button>
+        <p class="muted settings-status" role="status"></p>
+      </form>
+    </section>
+    <section class="card settings-card" aria-labelledby="kryptex-title">
+      <h2 id="kryptex-title">Kryptex</h2>
+      <form id="kryptex-form">
+        <label for="kryptex-accounts">Pool accounts</label>
+        <p id="kryptex-help" class="muted">Enter one coin and mining ID or public payout address per line, separated by a space.</p>
+        <textarea id="kryptex-accounts" rows="3" maxlength="2500" spellcheck="false" autocomplete="off"
+          placeholder="btc YOUR_MINING_ID" aria-describedby="kryptex-help" disabled></textarea>
+        <button type="submit" disabled>Save accounts</button>
+        <p class="muted settings-status" role="status"></p>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

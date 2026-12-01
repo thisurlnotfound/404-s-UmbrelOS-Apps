@@ -8,7 +8,7 @@ Mining Monitor discovers local miners and displays hashrate, ASIC and VR tempera
 
 Add `https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps` under **App Store → ⋯ → Community App Stores**, open the **404** store, and install **Mining Monitor**. The community package uses Umbrel's app proxy for the dashboard. The collector uses host networking to identify your LAN and passes dashboard traffic through a Unix socket shared with the web container.
 
-The store install requires the public `ghcr.io/thisurlnotfound/mining-monitor:0.1.17` image. The **Publish Mining Monitor image** workflow tests the container and publishes the Linux AMD64 and ARM64 variants.
+The store install requires the public `ghcr.io/thisurlnotfound/mining-monitor:0.1.18` image. The **Publish Mining Monitor image** workflow tests the container and publishes the Linux AMD64 and ARM64 variants.
 
 ### Standalone Docker Compose
 
@@ -41,11 +41,11 @@ Avalon discovery uses the read-only cgminer API on TCP port 4028. It uses the sa
 
 ## Bitcoin wallet
 
-Open **Configure Bitcoin wallet** at the top of the dashboard and save a public Bitcoin mainnet address. The app queries mempool.space every 15 seconds and includes pending transactions in the BTC balance. The USD equivalent uses the same Kraken quote as the Bitcoin price card. Clear the address and save to stop tracking it.
+Open **Settings** from the dashboard header and save a public Bitcoin mainnet address. The app queries mempool.space every 15 seconds and includes pending transactions in the BTC balance. The USD equivalent uses the same Kraken quote as the Bitcoin price card. Clear the address and save to stop tracking it.
 
 ## Kryptex workers
 
-Below the local miner table, open **Configure Kryptex**. Enter each pool's coin slug and your Kryptex mining ID or public payout address separated by a space, such as `btc YOUR_MINING_ID`, then select **Save accounts**. The app stores the settings on Umbrel and queries the public Kryptex Pool API. Use the coin slug from the pool URL for coins with several algorithms, for example `quai-sha256`.
+Open **Settings** from the dashboard header and find **Kryptex**. Enter each pool's coin slug and your Kryptex mining ID or public payout address separated by a space, such as `btc YOUR_MINING_ID`, then select **Save accounts**. The app stores the settings on Umbrel and queries the public Kryptex Pool API. Use the coin slug from the pool URL for coins with several algorithms, for example `quai-sha256`.
 
 The combined pool balance appears in BTC and USD beside the Kryptex workers heading. Non-BTC amounts are converted using the latest available prices. The Kryptex table shows the pool-reported worker name, hashrate, and accepted and rejected shares. It prefers the 30-minute average hashrate when provided. Stale shares are separate from rejected shares. Monthly revenue is a 30-day projection before electricity costs. The app multiplies the worker's pool hashrate by Kryptex's estimated daily coin revenue per H/s and converts it using the latest available Kryptex USD price. A dash means the pool did not supply the necessary data.
 

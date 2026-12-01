@@ -305,11 +305,6 @@ async function updateMarket() {
     if (!points.length && !pearlPoints.length) byId('chart-message').textContent = 'Price history unavailable. Retrying…';
   }
 }
-const kryptexAccounts = byId('kryptex-accounts');
-const kryptexSave = byId('kryptex-save');
-let kryptexSettingsDirty = false;
-let kryptexSaving = false;
-
 function formatPoolHashrate(hashrate) {
   if (hashrate === null) return '—';
   const units = ['H/s', 'kH/s', 'MH/s', 'GH/s', 'TH/s', 'PH/s', 'EH/s'];
@@ -344,8 +339,6 @@ function kryptexTotals(workers) {
 }
 
 function renderKryptex(data) {
-  if (!kryptexSettingsDirty && !kryptexSaving) kryptexAccounts.value = data.configuration;
-  kryptexSave.disabled = kryptexSaving;
   const balance = byId('kryptex-balance');
   balance.hidden = !data.configuration;
   const { btc, usd: dollars, incomplete } = data.balance;
@@ -353,7 +346,7 @@ function renderKryptex(data) {
   const usdText = dollars === null ? '— USD' : usd.format(dollars) + ' USD';
   balance.textContent = data.loading && btc === null && dollars === null ? 'Balance loading…'
     : 'Balance ' + btcText + ' · ' + usdText + (incomplete ? ' (partial)' : '');
-  byId('kryptex-status').textContent = !data.configuration ? 'Add a pool account to see its workers.'
+  byId('kryptex-status').textContent = !data.configuration ? 'Add a pool account in Settings to see its workers.'
     : data.failed ? data.failed + ' pool account(s) unavailable. Retrying…'
       : data.loading && !data.workers.length ? 'Fetching Kryptex workers…'
         : data.workers.length ? data.workers.length + (data.workers.length === 1 ? ' worker' : ' workers')
@@ -373,93 +366,33 @@ function renderKryptex(data) {
 }
 
 async function updateKryptex() {
-  if (kryptexSaving) return;
   try {
     const data = await api('/api/kryptex');
-    if (!kryptexSaving) renderKryptex(data);
+    renderKryptex(data);
   } catch {
     byId('kryptex-status').textContent = 'Could not load Kryptex workers. Retrying…';
   }
 }
-kryptexAccounts.addEventListener('input', () => { kryptexSettingsDirty = true; });
-byId('kryptex-form').addEventListener('submit', async event => {
-  event.preventDefault();
-  if (kryptexSaving) return;
-  kryptexSaving = true;
-  kryptexSave.disabled = true;
-  kryptexAccounts.readOnly = true;
-  const errorMessage = byId('kryptex-error');
-  errorMessage.hidden = true;
-  try {
-    const data = await api('/api/kryptex', { method: 'POST',
-      headers: { 'X-Mining-Monitor': 'kryptex', 'Content-Type': 'text/plain; charset=utf-8' },
-      body: kryptexAccounts.value });
-    kryptexSettingsDirty = false;
-    kryptexSaving = false;
-    renderKryptex(data);
-  } catch (error) {
-    errorMessage.textContent = error.message;
-    errorMessage.hidden = false;
-  } finally {
-    kryptexSaving = false;
-    kryptexSave.disabled = false;
-    kryptexAccounts.readOnly = false;
-  }
-});
-
-const walletAddress = byId('wallet-address');
-const walletSave = byId('wallet-save');
-let walletEditing = false;
-let walletSaving = false;
-
 function renderWallet(data) {
-  if (!walletEditing) walletAddress.value = data.address;
-  walletSave.disabled = walletSaving;
   const { address, balance, usd: dollars, pending, updatedAt, failed } = data;
   byId('wallet-values').hidden = !address;
   byId('wallet-btc').textContent = balance === null ? '— BTC' : btcBalance.format(balance) + ' BTC';
   byId('wallet-usd').textContent = dollars === null ? '— USD' : usd.format(dollars) + ' USD';
   const pendingText = pending !== null && pending !== 0
     ? ' · Includes ' + (pending > 0 ? '+' : '') + btcBalance.format(pending) + ' BTC pending' : '';
-  byId('wallet-status').textContent = !address ? 'Add a Bitcoin address to track its balance.'
+  byId('wallet-status').textContent = !address ? 'Add a Bitcoin address in Settings to track its balance.'
     : updatedAt ? (failed ? 'Last available reading ' : 'Updated ') + clock.format(updatedAt) + pendingText
       : failed ? 'Balance unavailable. Retrying…' : 'Fetching wallet balance…';
 }
 
 async function updateWallet() {
-  if (walletSaving) return;
   try {
     const data = await api('/api/wallet');
-    if (!walletSaving) renderWallet(data);
+    renderWallet(data);
   } catch {
     byId('wallet-status').textContent = 'Could not load wallet balance. Retrying…';
   }
 }
-
-walletAddress.addEventListener('input', () => { walletEditing = true; });
-byId('wallet-form').addEventListener('submit', async event => {
-  event.preventDefault();
-  if (walletSaving) return;
-  walletSaving = true;
-  walletSave.disabled = true;
-  walletAddress.readOnly = true;
-  const error = byId('wallet-error');
-  error.hidden = true;
-  try {
-    const data = await api('/api/wallet', { method: 'POST',
-      headers: { 'X-Mining-Monitor': 'wallet', 'Content-Type': 'text/plain; charset=utf-8' },
-      body: walletAddress.value });
-    walletEditing = false;
-    renderWallet(data);
-  } catch (failure) {
-    error.textContent = failure.message;
-    error.hidden = false;
-  } finally {
-    walletAddress.readOnly = false;
-    walletSaving = false;
-    walletSave.disabled = false;
-  }
-});
 
 void updateWallet();
 void updateFleet();

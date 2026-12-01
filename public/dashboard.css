@@ -23,10 +23,11 @@ main { padding-block: 2rem 4rem; }
 .wallet-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .5rem 1rem; }
 .wallet-values { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .65rem; font-variant-numeric: tabular-nums; }
 .wallet-values strong { font-size: 1.25rem; }
-.wallet-settings { margin-top: .7rem; }
-.wallet-settings summary { cursor: pointer; }
-.wallet-settings form { margin-top: .7rem; }
-.wallet-settings input { display: block; width: min(100%, 42rem); margin-block: .6rem; padding: .6rem; border: 1px solid var(--line); border-radius: 8px; background: #101114; color: inherit; font: inherit; }
+.top-link { margin-left: auto; }
+.settings h1 { margin-top: 0; }
+.settings-card { margin-bottom: 1rem; padding: 1rem; }
+.settings-card form { margin-top: .9rem; }
+.settings-status:empty { display: none; }
 .bitcoin { color: #ffb558; }
 .pearl { color: #79ddd0; }
 h2 { margin: 0; font-size: 1.32rem; }
@@ -57,12 +58,9 @@ a { color: inherit; text-underline-offset: .24em; }
 .online { color: #92e0b1; }
 .offline, .error { color: #ffb498; }
 .empty { padding: 1.25rem; color: var(--muted); }
-.kryptex-settings { margin-block: 1rem; padding: 1rem; }
 .kryptex-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem .75rem; }
 #kryptex-balance { margin: 0; font-variant-numeric: tabular-nums; }
-.kryptex-settings summary { cursor: pointer; font-weight: 650; }
-.kryptex-settings form { margin-top: .9rem; }
-.kryptex-settings textarea {
+.settings-card input, .settings-card textarea {
   display: block;
   width: min(100%, 42rem);
   margin-block: .6rem;

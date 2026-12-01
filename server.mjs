@@ -77,6 +77,8 @@ const kryptex = await openKryptex(process.env.KRYPTEX_SETTINGS_PATH);
 const wallet = await openWallet(process.env.WALLET_SETTINGS_PATH);
 const assets = new Map(await Promise.all([
   ['/', 'index.html', 'text/html'],
+  ['/settings', 'settings.html', 'text/html'],
+  ['/settings.js', 'settings.js', 'text/javascript'],
   ['/dashboard.js', 'dashboard.js', 'text/javascript'],
   ['/dashboard.css', 'dashboard.css', 'text/css'],
 ].map(async ([route, file, type]) =>
