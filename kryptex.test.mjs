@@ -67,3 +67,19 @@ test('keeps worker metrics available when the USD price lookup fails', async () 
   assert.equal(worker.rejected, 2);
   assert.equal(monitor.snapshot().failed, 0);
 });
+
+test('shows pool balances by coin even when no workers are active', async () => {
+  const monitor = await openKryptex(null, async url => {
+    if (url.endsWith('/balance/first')) return { total: '0.0001', confirmed: 0 };
+    if (url.endsWith('/balance/second')) return { total: 0.0002 };
+    if (url.endsWith('/balance/unavailable')) throw new Error('Balance unavailable');
+    if (url.endsWith('/balance/zero')) return { total: 0 };
+    return { results: [] };
+  });
+  await monitor.configure(parseKryptexAccounts('btc first\nbtc second\nbtc unavailable\nprl zero'));
+  await monitor.refresh();
+  const { workers, balances } = monitor.snapshot();
+  assert.deepEqual(workers, []);
+  assert.deepEqual(balances.map(({ coin, amount, incomplete }) =>
+    [coin, amount.toFixed(4), incomplete]), [['BTC', '0.0003', true], ['PRL', '0.0000', false]]);
+});

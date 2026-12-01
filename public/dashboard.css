@@ -50,6 +50,8 @@ a { color: inherit; text-underline-offset: .24em; }
 .offline, .error { color: #ffb498; }
 .empty { padding: 1.25rem; color: var(--muted); }
 .kryptex-settings { margin-block: 1rem; padding: 1rem; }
+.kryptex-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem .75rem; }
+#kryptex-balance { margin: 0; font-variant-numeric: tabular-nums; }
 .kryptex-settings summary { cursor: pointer; font-weight: 650; }
 .kryptex-settings form { margin-top: .9rem; }
 .kryptex-settings textarea {

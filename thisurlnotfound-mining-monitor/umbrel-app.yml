@@ -4,7 +4,7 @@ name: Mining Monitor
 tagline: Monitor your local Bitcoin miners
 icon: https://raw.githubusercontent.com/thisurlnotfound/404-s-UmbrelOS-Apps/master/thisurlnotfound-mining-monitor/icon.png
 category: bitcoin
-version: "0.1.14"
+version: "0.1.15"
 port: 3248
 description: >-
   Discover HarloOS and Avalon miners on your local network and follow their
@@ -15,7 +15,7 @@ website: https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps
 repo: https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps
 support: https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps/issues
 gallery: []
-releaseNotes: Uses the configured HarloOS miner name from telemetry.
+releaseNotes: Shows current pool balances beside the Kryptex workers heading.
 dependencies: []
 path: ""
 defaultUsername: ""

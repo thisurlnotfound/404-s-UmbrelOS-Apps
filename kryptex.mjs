@@ -61,15 +61,25 @@ export async function openKryptex(path, probe = readJson) {
     }
   }
   let readings = new Map();
+  let balances = new Map();
   let pending;
   let saving = false;
   const request = route => probe(baseUrl + route, 8000, 512 * 1024);
 
   function snapshot() {
+    const totals = new Map();
+    for (const [key, account] of accounts) {
+      const { coin = account.coin.toUpperCase(), amount = null } = balances.get(key) ?? {};
+      if (!totals.has(coin)) totals.set(coin, { coin, amount: null, incomplete: false });
+      const total = totals.get(coin);
+      if (amount === null) total.incomplete = true;
+      else total.amount = (total.amount ?? 0) + amount;
+    }
     return {
       configuration: [...accounts.keys()].join('\n'),
       loading: Boolean(pending),
       workers: [...readings.values()].flatMap(reading => reading.workers),
+      balances: [...totals.values()],
       failed: [...readings.values()].filter(reading => reading.failed).length,
     };
   }
@@ -82,7 +92,13 @@ export async function openKryptex(path, probe = readJson) {
         request('/' + coin + '/api/v1/pool/info').catch(() => null),
         request('/api/v1/coin/' + coin + '/price/chart?time_range=day').catch(() => null),
       ])]));
-    pending = Promise.all([...current].map(async ([key, account]) => {
+    const balanceRequests = [...current].map(async ([key, account]) => {
+      const route = '/' + account.coin + '/api/v1/miner/balance/' + encodeURIComponent(account.address);
+      const [balance, [pool]] = await Promise.all([request(route).catch(() => null), poolInfo.get(account.coin)]);
+      const coin = typeof pool?.ticker === 'string' ? pool.ticker.toUpperCase() : account.coin.toUpperCase();
+      if (accounts === current) balances.set(key, { coin, amount: nonNegative(balance?.total) });
+    });
+    const workerRequests = [...current].map(async ([key, account]) => {
       try {
         const [rows, [pool, prices]] = await Promise.all([readWorkers(account, request), poolInfo.get(account.coin)]);
         const rate = nonNegative(pool?.estimated_profit_day);
@@ -111,7 +127,8 @@ export async function openKryptex(path, probe = readJson) {
           readings.set(key, { workers, failed: true });
         }
       }
-    })).finally(() => {
+    });
+    pending = Promise.all([...balanceRequests, ...workerRequests]).finally(() => {
       if (accounts === current) pending = null;
     });
     return pending;
@@ -127,6 +144,7 @@ export async function openKryptex(path, probe = readJson) {
       }
       accounts = next;
       readings = new Map();
+      balances = new Map();
       pending = null;
       void refresh();
       return true;

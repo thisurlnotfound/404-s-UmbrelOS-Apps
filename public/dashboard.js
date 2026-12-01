@@ -1,6 +1,7 @@
 const byId = id => document.getElementById(id);
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const shareCount = new Intl.NumberFormat();
+const coinBalance = new Intl.NumberFormat(undefined, { maximumFractionDigits: 12 });
 const shortHashrate = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const pearlUsd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 });
 const axisPrice = new Intl.NumberFormat('en-US', {
@@ -345,6 +346,13 @@ function kryptexTotals(workers) {
 function renderKryptex(data) {
   if (!kryptexSettingsDirty && !kryptexSaving) kryptexAccounts.value = data.configuration;
   kryptexSave.disabled = kryptexSaving;
+  const balance = byId('kryptex-balance');
+  balance.hidden = data.balances.length === 0;
+  const amounts = data.balances.map(({ coin, amount, incomplete }) => {
+    if (amount === null) return coin + (data.loading ? ' loading…' : ' unavailable');
+    return coinBalance.format(amount) + ' ' + coin + (incomplete ? ' (partial)' : '');
+  });
+  balance.textContent = amounts.length ? 'Balance ' + amounts.join(' · ') : '';
   byId('kryptex-status').textContent = !data.configuration ? 'Add a pool account to see its workers.'
     : data.failed ? data.failed + ' pool account(s) unavailable. Retrying…'
       : data.loading && !data.workers.length ? 'Fetching Kryptex workers…'
