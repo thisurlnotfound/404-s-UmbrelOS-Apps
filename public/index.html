@@ -12,6 +12,28 @@
   <header class="top"><div class="wrap brand"><span class="mark" aria-hidden="true">₿</span><span>Mining Monitor</span></div></header>
   <main class="wrap">
     <h1 class="sr-only">Mining Monitor</h1>
+    <section class="card wallet" aria-labelledby="wallet-title">
+      <div class="wallet-heading">
+        <div>
+          <h2 id="wallet-title">Bitcoin wallet</h2>
+          <p id="wallet-status" class="muted" role="status">Loading wallet…</p>
+        </div>
+        <div class="wallet-values" id="wallet-values" hidden>
+          <strong id="wallet-btc">—</strong>
+          <span id="wallet-usd" class="muted">—</span>
+        </div>
+      </div>
+      <details class="wallet-settings">
+        <summary>Configure Bitcoin wallet</summary>
+        <form id="wallet-form">
+          <label for="wallet-address">Bitcoin address</label>
+          <p class="muted" id="wallet-help">Paste the public address to track. The dashboard checks mempool.space every 15 seconds.</p>
+          <input id="wallet-address" type="text" maxlength="90" spellcheck="false" autocomplete="off" aria-describedby="wallet-help">
+          <button id="wallet-save" type="submit" disabled>Save address</button>
+          <p id="wallet-error" class="error" role="alert" hidden></p>
+        </form>
+      </details>
+    </section>
     <section class="market card" aria-labelledby="market-title">
       <div class="market-summary">
         <h2 id="market-title" class="sr-only">Market prices</h2>

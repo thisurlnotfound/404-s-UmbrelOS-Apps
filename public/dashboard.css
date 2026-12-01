@@ -19,6 +19,14 @@ main { padding-block: 2rem 4rem; }
 .market { display: grid; grid-template-columns: 1fr 2fr; gap: 2rem; padding: 1.7rem; }
 .market-summary { align-self: center; display: grid; gap: 1rem; }
 .coin-title { margin: 0; font-size: 1.05rem; }
+.wallet { margin-bottom: 1rem; padding: 1.2rem 1.7rem; }
+.wallet-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .5rem 1rem; }
+.wallet-values { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .65rem; font-variant-numeric: tabular-nums; }
+.wallet-values strong { font-size: 1.25rem; }
+.wallet-settings { margin-top: .7rem; }
+.wallet-settings summary { cursor: pointer; }
+.wallet-settings form { margin-top: .7rem; }
+.wallet-settings input { display: block; width: min(100%, 42rem); margin-block: .6rem; padding: .6rem; border: 1px solid var(--line); border-radius: 8px; background: #101114; color: inherit; font: inherit; }
 .bitcoin { color: #ffb558; }
 .pearl { color: #79ddd0; }
 h2 { margin: 0; font-size: 1.32rem; }
@@ -72,6 +80,7 @@ a { color: inherit; text-underline-offset: .24em; }
   .wrap { width: calc(100% - 1.7rem); }
   main { padding-top: 1rem; }
   .market { grid-template-columns: 1fr; gap: 1.3rem; padding: 1rem; }
+  .wallet { padding: 1rem; }
   .market-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .market-summary .price { font-size: clamp(1.45rem, 6.5vw, 2.1rem); }
   .market-summary .pair { display: block; margin-left: 0; }

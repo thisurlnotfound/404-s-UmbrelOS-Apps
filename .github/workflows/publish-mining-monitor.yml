@@ -9,6 +9,8 @@ on:
       - miners.test.mjs
       - kryptex.mjs
       - kryptex.test.mjs
+      - wallet.mjs
+      - wallet.test.mjs
       - server.mjs
       - umbrel-proxy.mjs
       - public/**
@@ -25,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Test miner discovery and telemetry
-        run: node --test miners.test.mjs kryptex.test.mjs
+        run: node --test miners.test.mjs kryptex.test.mjs wallet.test.mjs
       - name: Test the collector and web relay
         run: |
           docker build -t mining-monitor:test .
@@ -44,6 +46,7 @@ jobs:
             exit 1
           fi
           curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'Last 3 days'
+          curl --fail --silent --show-error http://127.0.0.1:3248/api/wallet | grep -F '"balance":null'
           curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'PRL right'
           curl --fail --silent --show-error http://127.0.0.1:3248/api/market | grep -F '"pearl":'
           curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'Kryptex workers'
@@ -64,5 +67,5 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/thisurlnotfound/mining-monitor:0.1.16
+          tags: ghcr.io/thisurlnotfound/mining-monitor:0.1.17
           labels: org.opencontainers.image.source=https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps

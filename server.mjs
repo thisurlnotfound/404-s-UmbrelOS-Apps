@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { lstat, readFile, unlink } from 'node:fs/promises';
 import { createFleet, discoveryTargets, openAvalonHistory, readJson } from './miners.mjs';
 import { kryptexUsdPrices, openKryptex, parseKryptexAccounts } from './kryptex.mjs';
+import { openWallet, parseBitcoinAddress } from './wallet.mjs';
 
 const hour = 3600;
 let market = { price: null, prices: [], quoteAt: null, historyAt: null,
@@ -73,6 +74,7 @@ const targets = discoveryTargets(process.env.MINER_SUBNETS);
 const recordAvalonBest = await openAvalonHistory(process.env.AVALON_HISTORY_PATH);
 const fleet = createFleet(targets, customPath, readJson, { recordAvalonBest });
 const kryptex = await openKryptex(process.env.KRYPTEX_SETTINGS_PATH);
+const wallet = await openWallet(process.env.WALLET_SETTINGS_PATH);
 const assets = new Map(await Promise.all([
   ['/', 'index.html', 'text/html'],
   ['/dashboard.js', 'dashboard.js', 'text/javascript'],
@@ -94,6 +96,25 @@ createServer(async (request, response) => {
   if (method === 'GET' && url === '/api/health') return json(200, { ok: true });
   if (method === 'GET' && url === '/api/fleet') return json(200, fleet.snapshot());
   if (method === 'GET' && url === '/api/market') return json(200, market);
+  if (method === 'GET' && url === '/api/wallet') return json(200, wallet.snapshot(market.price));
+  if (method === 'POST' && url === '/api/wallet') {
+    if (request.headers['x-mining-monitor'] !== 'wallet') return json(403, { error: 'Open the dashboard to edit the wallet.' });
+    try {
+      let body = '';
+      request.setEncoding('utf8');
+      for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+        body += chunk;
+        if (body.length > 90) {
+          request.resume();
+          return json(413, { error: 'Enter a Bitcoin mainnet address.' });
+        }
+      }
+      if (!await wallet.configure(parseBitcoinAddress(body))) return json(409, { error: 'A wallet update is already in progress.' });
+      return json(200, wallet.snapshot(market.price));
+    } catch (error) {
+      return json(error.code ? 500 : 400, { error: error.code ? 'Could not save wallet settings.' : error.message });
+    }
+  }
   if (method === 'GET' && url === '/api/kryptex') return json(200, kryptex.snapshot(market.price));
   if (method === 'POST' && url === '/api/kryptex') {
     if (request.headers['x-mining-monitor'] !== 'kryptex') return json(403, { error: 'Open the dashboard to edit Kryptex settings.' });
@@ -139,8 +160,10 @@ createServer(async (request, response) => {
   void fleet.discover();
   void refreshMarket(true);
   void kryptex.refresh();
+  void wallet.refresh();
   setInterval(() => void fleet.refresh(), 15000);
   setInterval(() => void kryptex.refresh(), 60000);
+  setInterval(() => void wallet.refresh(), 15000);
   setInterval(() => void fleet.discover(), 5 * 60000);
   let marketTick = 0;
   setInterval(() => void refreshMarket(++marketTick % 5 === 0), 60000);

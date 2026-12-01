@@ -407,9 +407,65 @@ byId('kryptex-form').addEventListener('submit', async event => {
   }
 });
 
+const walletAddress = byId('wallet-address');
+const walletSave = byId('wallet-save');
+let walletEditing = false;
+let walletSaving = false;
+
+function renderWallet(data) {
+  if (!walletEditing) walletAddress.value = data.address;
+  walletSave.disabled = walletSaving;
+  const { address, balance, usd: dollars, pending, updatedAt, failed } = data;
+  byId('wallet-values').hidden = !address;
+  byId('wallet-btc').textContent = balance === null ? '— BTC' : btcBalance.format(balance) + ' BTC';
+  byId('wallet-usd').textContent = dollars === null ? '— USD' : usd.format(dollars) + ' USD';
+  const pendingText = pending !== null && pending !== 0
+    ? ' · Includes ' + (pending > 0 ? '+' : '') + btcBalance.format(pending) + ' BTC pending' : '';
+  byId('wallet-status').textContent = !address ? 'Add a Bitcoin address to track its balance.'
+    : updatedAt ? (failed ? 'Last available reading ' : 'Updated ') + clock.format(updatedAt) + pendingText
+      : failed ? 'Balance unavailable. Retrying…' : 'Fetching wallet balance…';
+}
+
+async function updateWallet() {
+  if (walletSaving) return;
+  try {
+    const data = await api('/api/wallet');
+    if (!walletSaving) renderWallet(data);
+  } catch {
+    byId('wallet-status').textContent = 'Could not load wallet balance. Retrying…';
+  }
+}
+
+walletAddress.addEventListener('input', () => { walletEditing = true; });
+byId('wallet-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (walletSaving) return;
+  walletSaving = true;
+  walletSave.disabled = true;
+  walletAddress.readOnly = true;
+  const error = byId('wallet-error');
+  error.hidden = true;
+  try {
+    const data = await api('/api/wallet', { method: 'POST',
+      headers: { 'X-Mining-Monitor': 'wallet', 'Content-Type': 'text/plain; charset=utf-8' },
+      body: walletAddress.value });
+    walletEditing = false;
+    renderWallet(data);
+  } catch (failure) {
+    error.textContent = failure.message;
+    error.hidden = false;
+  } finally {
+    walletAddress.readOnly = false;
+    walletSaving = false;
+    walletSave.disabled = false;
+  }
+});
+
+void updateWallet();
 void updateFleet();
 void updateKryptex();
 void updateMarket();
 setInterval(updateFleet, 3000);
+setInterval(updateWallet, 5000);
 setInterval(updateKryptex, 5000);
 setInterval(updateMarket, 15000);
