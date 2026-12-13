@@ -1,6 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { openWallet, parseBitcoinAddress } from './wallet.mjs';
+import { openNebWallet, openWallet, parseBitcoinAddress, parseNebAddress } from './wallet.mjs';
+
+test('tracks NEB on-chain units and converts them to USD', async () => {
+  const address = parseNebAddress('neb1' + 'q'.repeat(58));
+  assert.throws(() => parseNebAddress('bc1qbitcoin'));
+  const wallet = await openNebWallet(null, async url => {
+    assert.equal(url, 'https://neb.explorer.army/api/v1/address/' + address);
+    return { address, balance_units: 250000000, immature_units: 50000000 };
+  });
+  await wallet.configure(address);
+  const result = wallet.snapshot(0.32);
+  assert.equal(result.balance, 2.5);
+  assert.equal(result.usd, 0.8);
+  assert.equal(result.pending, 0);
+});
 
 test('accepts a mainnet address and blocks URLs and mixed-case Bech32', () => {
   assert.equal(parseBitcoinAddress(' 1111111111111111111114oLvT2 '), '1111111111111111111114oLvT2');

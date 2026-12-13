@@ -10,6 +10,7 @@ services:
       AVALON_HISTORY_PATH: /var/lib/mining-monitor/avalon-best.json
       KRYPTEX_SETTINGS_PATH: /var/lib/mining-monitor/kryptex-settings
       WALLET_SETTINGS_PATH: /var/lib/mining-monitor/bitcoin-wallet
+      NEB_WALLET_SETTINGS_PATH: /var/lib/mining-monitor/neb-wallet
     volumes:
       - history:/var/lib/mining-monitor
     read_only: true

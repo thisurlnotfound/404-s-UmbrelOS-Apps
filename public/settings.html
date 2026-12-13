@@ -23,6 +23,16 @@
         <p class="muted settings-status" role="status"></p>
       </form>
     </section>
+    <section class="card settings-card" aria-labelledby="neb-wallet-title">
+      <h2 id="neb-wallet-title">NEB wallet</h2>
+      <form id="neb-wallet-form">
+        <label for="neb-wallet-address">NEB address</label>
+        <p class="muted" id="neb-wallet-help">Enter a public NEB address beginning with neb1. Clear it and save to stop tracking.</p>
+        <input id="neb-wallet-address" type="text" maxlength="90" spellcheck="false" autocomplete="off" aria-describedby="neb-wallet-help" disabled>
+        <button type="submit" disabled>Save address</button>
+        <p class="muted settings-status" role="status"></p>
+      </form>
+    </section>
     <section class="card settings-card" aria-labelledby="kryptex-title">
       <h2 id="kryptex-title">Kryptex</h2>
       <form id="kryptex-form">

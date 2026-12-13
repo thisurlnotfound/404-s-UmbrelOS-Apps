@@ -11,6 +11,12 @@ export function parseBitcoinAddress(input) {
   throw new Error('Enter a Bitcoin mainnet address.');
 }
 
+export function parseNebAddress(input) {
+  const address = input.trim();
+  if (address === '' || /^neb1[023456789acdefghjklmnpqrstuvwxyz]{11,86}$/.test(address)) return address;
+  throw new Error('Enter a NEB address beginning with neb1.');
+}
+
 function netSatoshis(stats) {
   const funded = stats?.funded_txo_sum;
   const spent = stats?.spent_txo_sum;
@@ -20,13 +26,35 @@ function netSatoshis(stats) {
   return funded - spent;
 }
 
-export async function openWallet(path, probe = readJson) {
+function decodeBitcoin(data) {
+  const confirmed = netSatoshis(data.chain_stats);
+  return { units: confirmed + netSatoshis(data.mempool_stats), confirmed };
+}
+
+function decodeNeb(data) {
+  const units = data.balance_units;
+  if (!Number.isSafeInteger(units) || units < 0) throw new Error('Invalid NEB balance response.');
+  return { units, confirmed: units };
+}
+
+export function openNebWallet(path, probe = readJson) {
+  return openWallet(path, probe, {
+    name: 'NEB',
+    parseAddress: parseNebAddress,
+    endpoint: 'https://neb.explorer.army/api/v1/address/',
+    decode: decodeNeb,
+  });
+}
+
+export async function openWallet(path, probe = readJson, {
+  name = 'Bitcoin', parseAddress = parseBitcoinAddress, endpoint = explorer, decode = decodeBitcoin,
+} = {}) {
   let address = '';
   if (path) {
     try {
-      address = parseBitcoinAddress(await readFile(path, 'utf8'));
+      address = parseAddress(await readFile(path, 'utf8'));
     } catch (error) {
-      if (error.code !== 'ENOENT') console.warn('Could not load Bitcoin wallet settings:', error.message);
+      if (error.code !== 'ENOENT') console.warn('Could not load ' + name + ' wallet settings:', error.message);
     }
   }
   let reading = null;
@@ -35,10 +63,9 @@ export async function openWallet(path, probe = readJson) {
   let saving = false;
 
   async function read(target) {
-    const data = await probe(explorer + encodeURIComponent(target), 6000);
+    const data = await probe(endpoint + encodeURIComponent(target), 6000);
     if (data?.address !== target) throw new Error('Unexpected address response.');
-    const confirmed = netSatoshis(data.chain_stats);
-    return { satoshis: confirmed + netSatoshis(data.mempool_stats), confirmed, updatedAt: Date.now() };
+    return { ...decode(data), updatedAt: Date.now() };
   }
 
   function refresh() {
@@ -67,8 +94,8 @@ export async function openWallet(path, probe = readJson) {
         try {
           result = await read(next);
         } catch (error) {
-          if (error.message === 'HTTP 400') throw new Error('The Bitcoin address is invalid.');
-          throw new Error('Could not verify the address with mempool.space. Try again.');
+          if (['HTTP 400', 'HTTP 404'].includes(error.message)) throw new Error('The ' + name + ' address is invalid.');
+          throw new Error('Could not verify the ' + name + ' address with the explorer. Try again.');
         }
       }
       if (path) {
@@ -85,11 +112,11 @@ export async function openWallet(path, probe = readJson) {
     }
   }
 
-  function snapshot(btcUsd = null) {
-    const balance = reading ? reading.satoshis / 1e8 : null;
+  function snapshot(priceUsd = null) {
+    const balance = reading ? reading.units / 1e8 : null;
     return {
-      address, balance, usd: balance !== null && btcUsd > 0 ? balance * btcUsd : null,
-      pending: reading ? (reading.satoshis - reading.confirmed) / 1e8 : null,
+      address, balance, usd: balance !== null && priceUsd > 0 ? balance * priceUsd : null,
+      pending: reading ? (reading.units - reading.confirmed) / 1e8 : null,
       updatedAt: reading?.updatedAt ?? null, failed,
     };
   }

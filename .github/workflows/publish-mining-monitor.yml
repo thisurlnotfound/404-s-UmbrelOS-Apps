@@ -51,7 +51,9 @@ jobs:
           curl --fail --silent --show-error http://127.0.0.1:3248/settings | grep -F 'id="kryptex-form"'
           curl --fail --silent --show-error http://127.0.0.1:3248/settings.js | grep -F 'bindSettings'
           curl --fail --silent --show-error http://127.0.0.1:3248/api/wallet | grep -F '"balance":null'
-          curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'PRL right'
+          curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'NEB / USD'
+          curl --fail --silent --show-error http://127.0.0.1:3248/settings | grep -F 'id="neb-wallet-form"'
+          curl --fail --silent --show-error http://127.0.0.1:3248/api/neb-wallet | grep -F '"balance":null'
           curl --fail --silent --show-error http://127.0.0.1:3248/api/market | grep -F '"pearl":'
           curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'Kryptex workers'
           curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'id="miner-totals"'
@@ -71,5 +73,5 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/thisurlnotfound/mining-monitor:0.1.18
+          tags: ghcr.io/thisurlnotfound/mining-monitor:0.1.19
           labels: org.opencontainers.image.source=https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps

@@ -2,11 +2,12 @@ import { createServer } from 'node:http';
 import { lstat, readFile, unlink } from 'node:fs/promises';
 import { createFleet, discoveryTargets, openAvalonHistory, readJson } from './miners.mjs';
 import { kryptexUsdPrices, openKryptex, parseKryptexAccounts } from './kryptex.mjs';
-import { openWallet, parseBitcoinAddress } from './wallet.mjs';
+import { openNebWallet, openWallet, parseBitcoinAddress, parseNebAddress } from './wallet.mjs';
 
 const hour = 3600;
 let market = { price: null, prices: [], quoteAt: null, historyAt: null,
-  pearl: { price: null, prices: [], quoteAt: null, historyAt: null } };
+  pearl: { price: null, prices: [], quoteAt: null, historyAt: null },
+  neb: { price: null, prices: [], quoteAt: null, historyAt: null } };
 
 function pairData(reply) {
   if (reply.error?.length) throw new Error(reply.error.join(', '));
@@ -31,6 +32,16 @@ async function refreshMarket(history = false) {
     market = { ...market, pearl: { ...market.pearl, price: latest[1], quoteAt: latest[0] * 1000 } };
   });
   const jobs = [quote, pearlQuote];
+  if (history || !market.neb.historyAt) {
+    jobs.push(readJson('https://api.coingecko.com/api/v3/coins/neural-engine-byte/market_chart?vs_currency=usd&days=3', 8000)
+      .then(data => {
+        const prices = kryptexUsdPrices(data.prices.map(([timestamp, price]) => ({ timestamp, price })))
+          .filter(([timestamp]) => timestamp >= now - 72 * hour && timestamp <= now + 60);
+        if (prices.length < 2) throw new Error('Incomplete NEB price history');
+        const [quoteAt, price] = prices.at(-1);
+        market = { ...market, neb: { price, prices, quoteAt: quoteAt * 1000, historyAt: Date.now() } };
+      }));
+  }
   if (history || !market.historyAt) {
     const since = Math.floor(now / hour) * hour - 72 * hour;
     jobs.push(fetchMarket('OHLC?pair=XBTUSD&interval=60&since=' + (since - hour)).then(result => {
@@ -75,6 +86,7 @@ const recordAvalonBest = await openAvalonHistory(process.env.AVALON_HISTORY_PATH
 const fleet = createFleet(targets, customPath, readJson, { recordAvalonBest });
 const kryptex = await openKryptex(process.env.KRYPTEX_SETTINGS_PATH);
 const wallet = await openWallet(process.env.WALLET_SETTINGS_PATH);
+const nebWallet = await openNebWallet(process.env.NEB_WALLET_SETTINGS_PATH);
 const assets = new Map(await Promise.all([
   ['/', 'index.html', 'text/html'],
   ['/settings', 'settings.html', 'text/html'],
@@ -98,9 +110,13 @@ createServer(async (request, response) => {
   if (method === 'GET' && url === '/api/health') return json(200, { ok: true });
   if (method === 'GET' && url === '/api/fleet') return json(200, fleet.snapshot());
   if (method === 'GET' && url === '/api/market') return json(200, market);
-  if (method === 'GET' && url === '/api/wallet') return json(200, wallet.snapshot(market.price));
-  if (method === 'POST' && url === '/api/wallet') {
-    if (request.headers['x-mining-monitor'] !== 'wallet') return json(403, { error: 'Open the dashboard to edit the wallet.' });
+  if (url === '/api/wallet' || url === '/api/neb-wallet') {
+    const isNeb = url === '/api/neb-wallet';
+    const tracker = isNeb ? nebWallet : wallet;
+    const price = () => isNeb ? market.neb.price : market.price;
+    if (method === 'GET') return json(200, tracker.snapshot(price()));
+    if (method !== 'POST') return json(405, { error: 'Method not allowed.' });
+    if (request.headers['x-mining-monitor'] !== url.slice(5)) return json(403, { error: 'Open Settings to edit the wallet.' });
     try {
       let body = '';
       request.setEncoding('utf8');
@@ -108,11 +124,12 @@ createServer(async (request, response) => {
         body += chunk;
         if (body.length > 90) {
           request.resume();
-          return json(413, { error: 'Enter a Bitcoin mainnet address.' });
+          return json(413, { error: 'Enter an address of at most 90 characters.' });
         }
       }
-      if (!await wallet.configure(parseBitcoinAddress(body))) return json(409, { error: 'A wallet update is already in progress.' });
-      return json(200, wallet.snapshot(market.price));
+      const address = isNeb ? parseNebAddress(body) : parseBitcoinAddress(body);
+      if (!await tracker.configure(address)) return json(409, { error: 'A wallet update is already in progress.' });
+      return json(200, tracker.snapshot(price()));
     } catch (error) {
       return json(error.code ? 500 : 400, { error: error.code ? 'Could not save wallet settings.' : error.message });
     }
@@ -163,9 +180,13 @@ createServer(async (request, response) => {
   void refreshMarket(true);
   void kryptex.refresh();
   void wallet.refresh();
+  void nebWallet.refresh();
   setInterval(() => void fleet.refresh(), 15000);
   setInterval(() => void kryptex.refresh(), 60000);
-  setInterval(() => void wallet.refresh(), 15000);
+  setInterval(() => {
+    void wallet.refresh();
+    void nebWallet.refresh();
+  }, 15000);
   setInterval(() => void fleet.discover(), 5 * 60000);
   let marketTick = 0;
   setInterval(() => void refreshMarket(++marketTick % 5 === 0), 60000);

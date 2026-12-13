@@ -14,6 +14,7 @@ const canvas = byId('chart');
 const scan = byId('scan');
 let points = [];
 let pearlPoints = [];
+let nebPoints = [];
 let selected = null;
 let submitting = false;
 let scanning = true;
@@ -174,7 +175,7 @@ function chartLayout() {
 }
 
 function chartRange() {
-  const end = Math.max(points.at(-1)?.[0] ?? 0, pearlPoints.at(-1)?.[0] ?? 0);
+  const end = Math.max(points.at(-1)?.[0] ?? 0, pearlPoints.at(-1)?.[0] ?? 0, nebPoints.at(-1)?.[0] ?? 0);
   return [end - 72 * 3600, end];
 }
 
@@ -191,7 +192,8 @@ function drawChart() {
   const series = [
     { readings: points, color: '#ffb558', symbol: 'BTC', axis: axisPrice, format: usd, pad: 1 },
     { readings: pearlPoints, color: '#79ddd0', symbol: 'PRL', axis: pearlUsd, format: pearlUsd, pad: .0001 },
-  ];
+    { readings: nebPoints, color: '#c6a4ff', symbol: 'NEB', axis: pearlUsd, format: pearlUsd, pad: .0001 },
+  ].map(coin => ({ ...coin, readings: coin.readings.filter(([time]) => time >= start && time <= end) }));
   ctx.font = '12px system-ui';
   ctx.strokeStyle = '#383741';
   for (let i = 0; i < 4; i++) {
@@ -201,7 +203,7 @@ function drawChart() {
     ctx.lineTo(right, row);
     ctx.stroke();
   }
-  if (points.length < 2 && pearlPoints.length < 2) {
+  if (series.every(coin => coin.readings.length < 2)) {
     byId('point').textContent = '';
     return;
   }
@@ -220,10 +222,13 @@ function drawChart() {
     ctx.stroke();
   }
   const labels = [];
+  const secondaryPrices = series.slice(1).filter(coin => coin.readings.length >= 2)
+    .flatMap(coin => coin.readings.map(([, price]) => price));
+  const rightAxis = series.findIndex((coin, index) => index > 0 && coin.readings.length >= 2);
   series.forEach((coin, index) => {
-    const readings = coin.readings.filter(([time]) => time >= start && time <= end);
+    const { readings } = coin;
     if (readings.length < 2) return;
-    const prices = readings.map(([, price]) => price);
+    const prices = index === 0 ? readings.map(([, price]) => price) : secondaryPrices;
     const low = Math.min(...prices);
     const high = Math.max(...prices);
     const pad = Math.max((high - low) * .1, coin.pad);
@@ -232,10 +237,14 @@ function drawChart() {
     const y = price => bottom - (price - min) / (max - min) * (bottom - top);
     ctx.fillStyle = coin.color;
     ctx.textAlign = index === 0 ? 'right' : 'left';
-    for (let i = 0; i < 4; i++) {
-      const price = max - i * (max - min) / 3;
-      ctx.fillText(coin.axis.format(price), index === 0 ? left - 8 : right + 8, y(price) + 4);
+    if (index === 0 || index === rightAxis) {
+      if (index !== 0) ctx.fillStyle = '#aeabb4';
+      for (let i = 0; i < 4; i++) {
+        const price = max - i * (max - min) / 3;
+        ctx.fillText(coin.axis.format(price), index === 0 ? left - 8 : right + 8, y(price) + 4);
+      }
     }
+    ctx.fillStyle = coin.color;
     ctx.strokeStyle = coin.color;
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -266,7 +275,7 @@ canvas.addEventListener('pointermove', event => {
 });
 canvas.addEventListener('pointerleave', () => { selected = null; drawChart(); });
 canvas.addEventListener('keydown', event => {
-  if (!(points.length || pearlPoints.length) || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  if (!(points.length || pearlPoints.length || nebPoints.length) || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
   event.preventDefault();
   const [start, end] = chartRange();
   const step = event.key === 'ArrowLeft' ? -3600 : 3600;
@@ -289,20 +298,23 @@ async function updateMarket() {
     const market = await api('/api/market');
     points = market.prices;
     pearlPoints = market.pearl.prices;
+    nebPoints = market.neb.prices;
     showQuote(market, 'price', 'market-status', 'Kraken', usd, 150000);
     showQuote(market.pearl, 'pearl-price', 'pearl-status', 'Kryptex', pearlUsd, 20 * 60000);
+    showQuote(market.neb, 'neb-price', 'neb-status', 'CoinGecko', pearlUsd, 20 * 60000);
     const message = byId('chart-message');
-    const missing = points.length < 2 && pearlPoints.length < 2;
+    const missing = points.length < 2 && pearlPoints.length < 2 && nebPoints.length < 2;
     message.hidden = !missing;
     if (missing) message.textContent = 'Price history unavailable. Retrying…';
-    const unavailable = [[points, market.historyAt, 'BTC'], [pearlPoints, market.pearl.historyAt, 'PRL']]
+    const unavailable = [[points, market.historyAt, 'BTC'], [pearlPoints, market.pearl.historyAt, 'PRL'],
+      [nebPoints, market.neb.historyAt, 'NEB']]
       .filter(([readings, time]) => readings.length < 2 || Date.now() - time > 15 * 60000)
       .map(([, , coin]) => coin);
     byId('chart-status').textContent = !missing && unavailable.length ? unavailable.join(' and ') + ' history may be incomplete or out of date.' : '';
     drawChart();
   } catch {
-    for (const id of ['market-status', 'pearl-status']) byId(id).textContent = 'Could not refresh market data. Retrying…';
-    if (!points.length && !pearlPoints.length) byId('chart-message').textContent = 'Price history unavailable. Retrying…';
+    for (const id of ['market-status', 'pearl-status', 'neb-status']) byId(id).textContent = 'Could not refresh market data. Retrying…';
+    if (!points.length && !pearlPoints.length && !nebPoints.length) byId('chart-message').textContent = 'Price history unavailable. Retrying…';
   }
 }
 function formatPoolHashrate(hashrate) {
@@ -373,32 +385,37 @@ async function updateKryptex() {
     byId('kryptex-status').textContent = 'Could not load Kryptex workers. Retrying…';
   }
 }
-function renderWallet(data) {
+function renderWallet(data, id, symbol, name) {
   const { address, balance, usd: dollars, pending, updatedAt, failed } = data;
-  byId('wallet-values').hidden = !address;
-  byId('wallet-btc').textContent = balance === null ? '— BTC' : btcBalance.format(balance) + ' BTC';
-  byId('wallet-usd').textContent = dollars === null ? '— USD' : usd.format(dollars) + ' USD';
+  byId(id + '-values').hidden = !address;
+  byId(id + '-amount').textContent = (balance === null ? '—' : btcBalance.format(balance)) + ' ' + symbol;
+  byId(id + '-usd').textContent = dollars === null ? '— USD' : usd.format(dollars) + ' USD';
   const pendingText = pending !== null && pending !== 0
     ? ' · Includes ' + (pending > 0 ? '+' : '') + btcBalance.format(pending) + ' BTC pending' : '';
-  byId('wallet-status').textContent = !address ? 'Add a Bitcoin address in Settings to track its balance.'
+  byId(id + '-status').textContent = !address ? 'Add a ' + name + ' address in Settings to track its balance.'
     : updatedAt ? (failed ? 'Last available reading ' : 'Updated ') + clock.format(updatedAt) + pendingText
       : failed ? 'Balance unavailable. Retrying…' : 'Fetching wallet balance…';
 }
 
-async function updateWallet() {
+async function updateWallet(id, symbol, name) {
   try {
-    const data = await api('/api/wallet');
-    renderWallet(data);
+    const data = await api('/api/' + id);
+    renderWallet(data, id, symbol, name);
   } catch {
-    byId('wallet-status').textContent = 'Could not load wallet balance. Retrying…';
+    byId(id + '-status').textContent = 'Could not load wallet balance. Retrying…';
   }
 }
 
-void updateWallet();
+function updateWallets() {
+  void updateWallet('wallet', 'BTC', 'Bitcoin');
+  void updateWallet('neb-wallet', 'NEB', 'NEB');
+}
+
+updateWallets();
 void updateFleet();
 void updateKryptex();
 void updateMarket();
 setInterval(updateFleet, 3000);
-setInterval(updateWallet, 5000);
+setInterval(updateWallets, 5000);
 setInterval(updateKryptex, 5000);
 setInterval(updateMarket, 15000);

@@ -50,4 +50,5 @@ async function bindSettings(section, fieldId, property) {
 }
 
 void bindSettings('wallet', 'wallet-address', 'address');
+void bindSettings('neb-wallet', 'neb-wallet-address', 'address');
 void bindSettings('kryptex', 'kryptex-accounts', 'configuration');
