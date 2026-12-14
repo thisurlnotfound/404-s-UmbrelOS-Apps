@@ -46,6 +46,7 @@ jobs:
             exit 1
           fi
           curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'Last 3 days'
+          curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'id="chart-coins"'
           curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'href="/settings"'
           curl --fail --silent --show-error http://127.0.0.1:3248/settings | grep -F 'id="wallet-form"'
           curl --fail --silent --show-error http://127.0.0.1:3248/settings | grep -F 'id="kryptex-form"'
@@ -73,5 +74,5 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/thisurlnotfound/mining-monitor:0.1.19
+          tags: ghcr.io/thisurlnotfound/mining-monitor:0.1.20
           labels: org.opencontainers.image.source=https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps

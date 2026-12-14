@@ -15,6 +15,13 @@ const scan = byId('scan');
 let points = [];
 let pearlPoints = [];
 let nebPoints = [];
+let historyTimes = {};
+const chartCoins = [...byId('chart-coins').querySelectorAll('input')];
+const selectedCoins = () => new Set(chartCoins.filter(input => input.checked).map(input => input.value));
+try {
+  const saved = JSON.parse(localStorage.getItem('mining-monitor-chart-coins'));
+  if (Array.isArray(saved)) chartCoins.forEach(input => { input.checked = saved.includes(input.value); });
+} catch {}
 let selected = null;
 let submitting = false;
 let scanning = true;
@@ -189,11 +196,25 @@ function drawChart() {
   ctx.scale(scale, scale);
   const [start, end] = chartRange();
   const x = time => left + (time - start) / (end - start) * (right - left);
+  const enabled = selectedCoins();
   const series = [
     { readings: points, color: '#ffb558', symbol: 'BTC', axis: axisPrice, format: usd, pad: 1 },
     { readings: pearlPoints, color: '#79ddd0', symbol: 'PRL', axis: pearlUsd, format: pearlUsd, pad: .0001 },
     { readings: nebPoints, color: '#c6a4ff', symbol: 'NEB', axis: pearlUsd, format: pearlUsd, pad: .0001 },
-  ].map(coin => ({ ...coin, readings: coin.readings.filter(([time]) => time >= start && time <= end) }));
+  ].map(coin => ({ ...coin, readings: enabled.has(coin.symbol)
+    ? coin.readings.filter(([time]) => time >= start && time <= end) : [] }));
+  const missing = series.every(coin => coin.readings.length < 2);
+  const message = byId('chart-message');
+  message.hidden = !missing;
+  message.textContent = enabled.size ? 'Price history unavailable. Retrying…' : 'Select a coin to show its price history.';
+  const unavailable = series.filter(coin => enabled.has(coin.symbol) &&
+    (coin.readings.length < 2 || Date.now() - historyTimes[coin.symbol] > 15 * 60000));
+  byId('chart-status').textContent = !missing && unavailable.length
+    ? unavailable.map(coin => coin.symbol).join(' and ') + ' history may be incomplete or out of date.' : '';
+  if (missing) {
+    byId('point').textContent = '';
+    return;
+  }
   ctx.font = '12px system-ui';
   ctx.strokeStyle = '#383741';
   for (let i = 0; i < 4; i++) {
@@ -202,10 +223,6 @@ function drawChart() {
     ctx.moveTo(left, row);
     ctx.lineTo(right, row);
     ctx.stroke();
-  }
-  if (series.every(coin => coin.readings.length < 2)) {
-    byId('point').textContent = '';
-    return;
   }
   ctx.fillStyle = '#aeabb4';
   for (let i = 0; i < 4; i++) {
@@ -284,6 +301,10 @@ canvas.addEventListener('keydown', event => {
 });
 canvas.addEventListener('blur', () => { selected = null; drawChart(); });
 new ResizeObserver(drawChart).observe(byId('plot'));
+byId('chart-coins').addEventListener('change', () => {
+  try { localStorage.setItem('mining-monitor-chart-coins', JSON.stringify([...selectedCoins()])); } catch {}
+  drawChart();
+});
 
 function showQuote(data, priceId, statusId, source, format, maxAge) {
   if (data.price !== null) byId(priceId).textContent = format.format(data.price);
@@ -299,22 +320,14 @@ async function updateMarket() {
     points = market.prices;
     pearlPoints = market.pearl.prices;
     nebPoints = market.neb.prices;
+    historyTimes = { BTC: market.historyAt, PRL: market.pearl.historyAt, NEB: market.neb.historyAt };
     showQuote(market, 'price', 'market-status', 'Kraken', usd, 150000);
     showQuote(market.pearl, 'pearl-price', 'pearl-status', 'Kryptex', pearlUsd, 20 * 60000);
     showQuote(market.neb, 'neb-price', 'neb-status', 'CoinGecko', pearlUsd, 20 * 60000);
-    const message = byId('chart-message');
-    const missing = points.length < 2 && pearlPoints.length < 2 && nebPoints.length < 2;
-    message.hidden = !missing;
-    if (missing) message.textContent = 'Price history unavailable. Retrying…';
-    const unavailable = [[points, market.historyAt, 'BTC'], [pearlPoints, market.pearl.historyAt, 'PRL'],
-      [nebPoints, market.neb.historyAt, 'NEB']]
-      .filter(([readings, time]) => readings.length < 2 || Date.now() - time > 15 * 60000)
-      .map(([, , coin]) => coin);
-    byId('chart-status').textContent = !missing && unavailable.length ? unavailable.join(' and ') + ' history may be incomplete or out of date.' : '';
     drawChart();
   } catch {
     for (const id of ['market-status', 'pearl-status', 'neb-status']) byId(id).textContent = 'Could not refresh market data. Retrying…';
-    if (!points.length && !pearlPoints.length && !nebPoints.length) byId('chart-message').textContent = 'Price history unavailable. Retrying…';
+    drawChart();
   }
 }
 function formatPoolHashrate(hashrate) {

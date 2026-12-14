@@ -60,7 +60,13 @@
         </div>
       </div>
       <figure>
-        <figcaption>Last 3 days <span class="muted"><span class="bitcoin">BTC left</span> · <span class="pearl">PRL</span> / <span class="neb">NEB</span> right</span></figcaption>
+        <figcaption>Last 3 days</figcaption>
+        <fieldset id="chart-coins" class="chart-coins">
+          <legend class="sr-only">Coins shown on the price chart</legend>
+          <label class="bitcoin"><input type="checkbox" value="BTC" checked> BTC</label>
+          <label class="pearl"><input type="checkbox" value="PRL" checked> PRL</label>
+          <label class="neb"><input type="checkbox" value="NEB" checked> NEB</label>
+        </fieldset>
         <div class="plot" id="plot">
           <canvas id="chart" tabindex="0" role="img" aria-label="Bitcoin, Pearl, and Neural Engine Byte USD price chart. Use the left and right arrow keys to inspect prices."></canvas>
           <p id="chart-message">Loading price history…</p>
