@@ -1,10 +1,12 @@
 import { createServer } from 'node:http';
+import { createMarketNews } from './news.mjs';
 import { lstat, readFile, unlink } from 'node:fs/promises';
 import { createFleet, discoveryTargets, openAvalonHistory, readJson } from './miners.mjs';
 import { kryptexUsdPrices, openKryptex, parseKryptexAccounts } from './kryptex.mjs';
 import { openNebWallet, openWallet, parseBitcoinAddress, parseNebAddress } from './wallet.mjs';
 
 const hour = 3600;
+const marketNews = createMarketNews();
 let market = { price: null, prices: [], quoteAt: null, historyAt: null,
   pearl: { price: null, prices: [], quoteAt: null, historyAt: null },
   neb: { price: null, prices: [], quoteAt: null, historyAt: null } };
@@ -110,6 +112,7 @@ createServer(async (request, response) => {
   if (method === 'GET' && url === '/api/health') return json(200, { ok: true });
   if (method === 'GET' && url === '/api/fleet') return json(200, fleet.snapshot());
   if (method === 'GET' && url === '/api/market') return json(200, market);
+  if (method === 'GET' && url === '/api/news') return json(200, marketNews.snapshot());
   if (url === '/api/wallet' || url === '/api/neb-wallet') {
     const isNeb = url === '/api/neb-wallet';
     const tracker = isNeb ? nebWallet : wallet;
@@ -178,6 +181,8 @@ createServer(async (request, response) => {
   console.info('Mining Monitor on ' + (socketPath || 'port ' + port) + ' with ' + targets.length + ' discovery targets');
   void fleet.discover();
   void refreshMarket(true);
+  void marketNews.refresh();
+  setInterval(() => void marketNews.refresh(), 10 * 60000);
   void kryptex.refresh();
   void wallet.refresh();
   void nebWallet.refresh();

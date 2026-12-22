@@ -11,6 +11,8 @@ on:
       - kryptex.test.mjs
       - wallet.mjs
       - wallet.test.mjs
+      - news.mjs
+      - news.test.mjs
       - server.mjs
       - umbrel-proxy.mjs
       - public/**
@@ -27,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Test miner discovery and telemetry
-        run: node --test miners.test.mjs kryptex.test.mjs wallet.test.mjs
+        run: node --test miners.test.mjs kryptex.test.mjs wallet.test.mjs news.test.mjs
       - name: Test the collector and web relay
         run: |
           docker build -t mining-monitor:test .
@@ -46,6 +48,8 @@ jobs:
             exit 1
           fi
           curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'Last 3 days'
+          curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'Crypto market news'
+          curl --fail --silent --show-error http://127.0.0.1:3248/api/news | grep -F '"items":'
           curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'id="chart-coins"'
           curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'href="/settings"'
           curl --fail --silent --show-error http://127.0.0.1:3248/settings | grep -F 'id="wallet-form"'
@@ -74,5 +78,5 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/thisurlnotfound/mining-monitor:0.1.20
+          tags: ghcr.io/thisurlnotfound/mining-monitor:0.1.21
           labels: org.opencontainers.image.source=https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps

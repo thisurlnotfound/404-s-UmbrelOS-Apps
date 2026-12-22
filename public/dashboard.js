@@ -424,6 +424,62 @@ function updateWallets() {
   void updateWallet('neb-wallet', 'NEB', 'NEB');
 }
 
+const newsPanel = byId('market-news');
+const newsPause = byId('news-pause');
+let newsItems = [];
+let newsIndex = 0;
+let newsPaused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function showNewsItem() {
+  const item = newsItems[newsIndex];
+  byId('news-article').hidden = !item;
+  byId('news-controls').hidden = newsItems.length < 2;
+  if (!item) return;
+  const link = byId('news-link');
+  link.href = item.url;
+  link.textContent = item.title;
+  byId('news-summary').textContent = item.summary;
+  byId('news-source').textContent = item.source + ' · ' + dateTime.format(item.publishedAt);
+  byId('news-count').textContent = (newsIndex + 1) + ' / ' + newsItems.length;
+  newsPause.textContent = newsPaused ? 'Play' : 'Pause';
+}
+
+function stepNews(direction) {
+  if (newsItems.length < 2) return;
+  newsIndex = (newsIndex + direction + newsItems.length) % newsItems.length;
+  showNewsItem();
+}
+
+async function updateNews() {
+  const status = byId('news-status');
+  try {
+    const news = await api('/api/news');
+    const previous = newsItems[newsIndex]?.url;
+    newsItems = news.items;
+    newsIndex = Math.max(0, newsItems.findIndex(item => item.url === previous));
+    status.textContent = news.unavailable ? (newsItems.length ? 'Showing the last available headlines.' : 'News feeds unavailable. Retrying…')
+      : !news.updatedAt ? 'Loading market headlines…'
+        : newsItems.length ? '' : 'No recent market headlines from the news feeds.';
+    status.hidden = !status.textContent;
+    showNewsItem();
+  } catch {
+    status.textContent = newsItems.length ? 'Showing the last available headlines.' : 'Could not load headlines. Retrying…';
+    status.hidden = false;
+  }
+}
+
+byId('news-prev').addEventListener('click', () => stepNews(-1));
+byId('news-next').addEventListener('click', () => stepNews(1));
+newsPause.addEventListener('click', () => {
+  newsPaused = !newsPaused;
+  showNewsItem();
+});
+setInterval(() => {
+  if (!newsPaused && !document.hidden && !newsPanel.matches(':hover, :focus-within')) stepNews(1);
+}, 12000);
+
+void updateNews();
+setInterval(updateNews, 60000);
 updateWallets();
 void updateFleet();
 void updateKryptex();
