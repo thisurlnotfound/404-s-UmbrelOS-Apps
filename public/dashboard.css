@@ -67,8 +67,10 @@ a { color: inherit; text-underline-offset: .24em; }
 .news-heading, .news-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .news-heading { justify-content: space-between; }
 .news-controls button { min-width: 2.4rem; padding: .35rem .55rem; background: var(--panel); color: inherit; border: 1px solid var(--line); }
-#news-article h3 { margin: .65rem 0 .3rem; font-size: 1rem; }
-#news-summary { margin: 0; }
+.news-story { padding-top: .65rem; }
+.news-story + .news-story { border-top: 1px solid var(--line); margin-top: .65rem; }
+.news-story h3 { margin: 0 0 .3rem; font-size: 1rem; }
+.news-summary { margin: 0; }
 #news-count { margin: 0; }
 .kryptex-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem .75rem; }
 #kryptex-balance { margin: 0; font-variant-numeric: tabular-nums; }

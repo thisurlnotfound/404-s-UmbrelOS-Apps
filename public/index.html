@@ -79,18 +79,21 @@
       <div class="news-heading">
         <h2 id="news-title">Crypto market news</h2>
         <div id="news-controls" class="news-controls" hidden>
-          <button id="news-prev" type="button" aria-label="Previous article">‹</button>
+          <button id="news-prev" type="button" aria-label="Previous stories">‹</button>
           <span id="news-count" class="muted"></span>
-          <button id="news-next" type="button" aria-label="Next article">›</button>
+          <button id="news-next" type="button" aria-label="Next stories">›</button>
           <button id="news-pause" type="button">Pause</button>
         </div>
       </div>
       <p id="news-status" class="muted" role="status">Loading market headlines…</p>
-      <article id="news-article" hidden>
-        <h3><a id="news-link" target="_blank" rel="noopener noreferrer"></a></h3>
-        <p id="news-summary"></p>
-        <p id="news-source" class="muted"></p>
-      </article>
+      <div id="news-articles"></div>
+      <template id="news-story">
+        <article class="news-story" hidden>
+          <h3><a target="_blank" rel="noopener noreferrer"></a></h3>
+          <p class="news-summary"></p>
+          <p class="muted news-source"></p>
+        </article>
+      </template>
     </section>
     <section aria-labelledby="fleet-title">
       <div class="section-head">

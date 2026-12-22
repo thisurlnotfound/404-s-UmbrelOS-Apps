@@ -426,42 +426,51 @@ function updateWallets() {
 
 const newsPanel = byId('market-news');
 const newsPause = byId('news-pause');
+const newsPageSize = 3;
+const newsSlots = Array.from({ length: newsPageSize }, () => {
+  const article = byId('news-story').content.firstElementChild.cloneNode(true);
+  byId('news-articles').append(article);
+  return article;
+});
 let newsItems = [];
-let newsIndex = 0;
+let newsPage = 0;
 let newsPaused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function showNewsItem() {
-  const item = newsItems[newsIndex];
-  byId('news-article').hidden = !item;
-  byId('news-controls').hidden = newsItems.length < 2;
-  if (!item) return;
-  const link = byId('news-link');
-  link.href = item.url;
-  link.textContent = item.title;
-  byId('news-summary').textContent = item.summary;
-  byId('news-source').textContent = item.source + ' · ' + dateTime.format(item.publishedAt);
-  byId('news-count').textContent = (newsIndex + 1) + ' / ' + newsItems.length;
+function showNewsPage() {
+  const start = Math.min(newsPage * newsPageSize, Math.max(0, newsItems.length - newsPageSize));
+  for (const [offset, article] of newsSlots.entries()) {
+    const item = newsItems[start + offset];
+    article.hidden = !item;
+    if (!item) continue;
+    const link = article.querySelector('a');
+    link.href = item.url;
+    link.textContent = item.title;
+    article.querySelector('.news-summary').textContent = item.summary;
+    article.querySelector('.news-source').textContent = item.source + ' · ' + dateTime.format(item.publishedAt);
+  }
+  byId('news-controls').hidden = newsItems.length <= newsPageSize;
+  byId('news-count').textContent = (start + 1) + '–' + Math.min(start + newsPageSize, newsItems.length) + ' / ' + newsItems.length;
   newsPause.textContent = newsPaused ? 'Play' : 'Pause';
 }
 
 function stepNews(direction) {
-  if (newsItems.length < 2) return;
-  newsIndex = (newsIndex + direction + newsItems.length) % newsItems.length;
-  showNewsItem();
+  const pages = Math.ceil(newsItems.length / newsPageSize);
+  if (pages < 2) return;
+  newsPage = (newsPage + direction + pages) % pages;
+  showNewsPage();
 }
 
 async function updateNews() {
   const status = byId('news-status');
   try {
     const news = await api('/api/news');
-    const previous = newsItems[newsIndex]?.url;
     newsItems = news.items;
-    newsIndex = Math.max(0, newsItems.findIndex(item => item.url === previous));
+    newsPage = Math.min(newsPage, Math.max(0, Math.ceil(newsItems.length / newsPageSize) - 1));
     status.textContent = news.unavailable ? (newsItems.length ? 'Showing the last available headlines.' : 'News feeds unavailable. Retrying…')
       : !news.updatedAt ? 'Loading market headlines…'
         : newsItems.length ? '' : 'No recent market headlines from the news feeds.';
     status.hidden = !status.textContent;
-    showNewsItem();
+    showNewsPage();
   } catch {
     status.textContent = newsItems.length ? 'Showing the last available headlines.' : 'Could not load headlines. Retrying…';
     status.hidden = false;
@@ -472,7 +481,7 @@ byId('news-prev').addEventListener('click', () => stepNews(-1));
 byId('news-next').addEventListener('click', () => stepNews(1));
 newsPause.addEventListener('click', () => {
   newsPaused = !newsPaused;
-  showNewsItem();
+  showNewsPage();
 });
 setInterval(() => {
   if (!newsPaused && !document.hidden && !newsPanel.matches(':hover, :focus-within')) stepNews(1);
