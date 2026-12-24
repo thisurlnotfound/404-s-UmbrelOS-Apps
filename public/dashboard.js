@@ -321,10 +321,9 @@ async function updateMarket() {
     showQuote(market, 'price', 'market-status', 'Kraken', usd, 150000);
     showQuote(market.bch, 'bch-price', 'bch-status', 'Kraken', usd, 150000);
     showQuote(market.pearl, 'pearl-price', 'pearl-status', 'Kryptex', pearlUsd, 20 * 60000);
-    showQuote(market.neb, 'neb-price', 'neb-status', 'CoinGecko', pearlUsd, 20 * 60000);
     drawChart();
   } catch {
-    for (const id of ['market-status', 'bch-status', 'pearl-status', 'neb-status']) byId(id).textContent = 'Could not refresh market data. Retrying…';
+    for (const id of ['market-status', 'bch-status', 'pearl-status']) byId(id).textContent = 'Could not refresh market data. Retrying…';
     drawChart();
   }
 }

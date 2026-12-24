@@ -32,7 +32,6 @@ main { padding-block: 2rem 4rem; }
 .bch { color: #87caff; }
 .bitcoin { color: #ffb558; }
 .pearl { color: #79ddd0; }
-.neb { color: #c6a4ff; }
 h2 { margin: 0; font-size: 1.32rem; }
 .pair { color: var(--muted); font-size: .875rem; font-weight: 500; margin-left: .3rem; }
 .price { font-size: clamp(2.1rem, 4.2vw, 3.55rem); font-weight: 750; letter-spacing: -.055em; margin: .35rem 0; font-variant-numeric: tabular-nums; }
