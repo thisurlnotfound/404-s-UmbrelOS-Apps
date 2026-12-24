@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Local Bitcoin miner telemetry and a three-day BTC, BCH, PRL and NEB price chart.">
+  <meta name="description" content="Local Bitcoin miner telemetry and a three-day BTC, BCH and PRL price chart.">
   <title>Mining Monitor</title>
   <link rel="stylesheet" href="/dashboard.css">
   <script type="module" src="/dashboard.js"></script>
@@ -71,10 +71,9 @@
           <label class="bitcoin"><input type="checkbox" value="BTC" checked> BTC</label>
           <label class="bch"><input type="checkbox" value="BCH" checked> BCH</label>
           <label class="pearl"><input type="checkbox" value="PRL" checked> PRL</label>
-          <label class="neb"><input type="checkbox" value="NEB" checked> NEB</label>
         </fieldset>
         <div class="plot" id="plot">
-          <canvas id="chart" tabindex="0" role="img" aria-label="Bitcoin, Bitcoin Cash, Pearl, and Neural Engine Byte USD price chart. Use the left and right arrow keys to inspect prices."></canvas>
+          <canvas id="chart" tabindex="0" role="img" aria-label="Bitcoin, Bitcoin Cash, and Pearl USD price chart. Use the left and right arrow keys to inspect prices."></canvas>
           <p id="chart-message">Loading price history…</p>
         </div>
         <output id="point" aria-live="polite"></output>

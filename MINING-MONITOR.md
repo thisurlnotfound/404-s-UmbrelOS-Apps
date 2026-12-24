@@ -1,6 +1,6 @@
 # Mining Monitor for umbrelOS
 
-Mining Monitor discovers local miners and displays hashrate, ASIC and VR temperatures, accepted and rejected shares, all-time best share, pool and reachability. The dashboard overlays three days of USD prices. Bitcoin and Bitcoin Cash use independent, color-coded scales on the left with quotes from Kraken. Pearl and Neural Engine Byte share the right USD scale. Use the chart checkboxes to select which coins are plotted. Miner requests are read-only. Kryptex Pool worker lookups run when pool accounts are configured.
+Mining Monitor discovers local miners and displays hashrate, ASIC and VR temperatures, accepted and rejected shares, all-time best share, pool and reachability. The dashboard overlays three days of USD prices. Bitcoin and Bitcoin Cash use independent, color-coded scales on the left with quotes from Kraken. Pearl uses the right USD scale. The NEB quote and wallet balance remain visible separately. Use the chart checkboxes to select which coins are plotted. Miner requests are read-only. Kryptex Pool worker lookups run when pool accounts are configured.
 
 ## Install on Umbrel
 
@@ -8,7 +8,7 @@ Mining Monitor discovers local miners and displays hashrate, ASIC and VR tempera
 
 Add `https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps` under **App Store → ⋯ → Community App Stores**, open the **404** store, and install **Mining Monitor**. The community package uses Umbrel's app proxy for the dashboard. The collector uses host networking to identify your LAN and passes dashboard traffic through a Unix socket shared with the web container.
 
-The store install requires the public `ghcr.io/thisurlnotfound/mining-monitor:0.1.23` image. The **Publish Mining Monitor image** workflow tests the container and publishes the Linux AMD64 and ARM64 variants.
+The store install requires the public `ghcr.io/thisurlnotfound/mining-monitor:1.0` image. The **Publish Mining Monitor image** workflow tests the container and publishes the Linux AMD64 and ARM64 variants.
 
 ### Standalone Docker Compose
 

@@ -57,6 +57,8 @@ jobs:
           curl --fail --silent --show-error http://127.0.0.1:3248/settings.js | grep -F 'bindSettings'
           curl --fail --silent --show-error http://127.0.0.1:3248/api/wallet | grep -F '"balance":null'
           curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'NEB / USD'
+          curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'id="neb-wallet-title"'
+          if curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'value="NEB"'; then exit 1; fi
           curl --fail --silent --show-error http://127.0.0.1:3248/ | grep -F 'value="BCH"'
           curl --fail --silent --show-error http://127.0.0.1:3248/api/market | grep -F '"bch":'
           curl --fail --silent --show-error http://127.0.0.1:3248/settings | grep -F 'id="neb-wallet-form"'
@@ -80,5 +82,5 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/thisurlnotfound/mining-monitor:0.1.23
+          tags: ghcr.io/thisurlnotfound/mining-monitor:1.0
           labels: org.opencontainers.image.source=https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps

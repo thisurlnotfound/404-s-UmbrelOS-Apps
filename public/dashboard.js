@@ -15,7 +15,6 @@ const scan = byId('scan');
 let points = [];
 let bchPoints = [];
 let pearlPoints = [];
-let nebPoints = [];
 let historyTimes = {};
 const chartCoins = [...byId('chart-coins').querySelectorAll('input')];
 const selectedCoins = () => new Set(chartCoins.filter(input => input.checked).map(input => input.value));
@@ -183,7 +182,7 @@ function chartLayout() {
 }
 
 function chartRange() {
-  const end = Math.max(bchPoints.at(-1)?.[0] ?? 0, points.at(-1)?.[0] ?? 0, pearlPoints.at(-1)?.[0] ?? 0, nebPoints.at(-1)?.[0] ?? 0);
+  const end = Math.max(bchPoints.at(-1)?.[0] ?? 0, points.at(-1)?.[0] ?? 0, pearlPoints.at(-1)?.[0] ?? 0);
   return [end - 72 * 3600, end];
 }
 
@@ -202,7 +201,6 @@ function drawChart() {
     { readings: points, color: '#ffb558', symbol: 'BTC', axis: axisPrice, format: usd, pad: 1 },
     { readings: bchPoints, color: '#87caff', symbol: 'BCH', axis: usd, format: usd, pad: .01 },
     { readings: pearlPoints, color: '#79ddd0', symbol: 'PRL', axis: pearlUsd, format: pearlUsd, pad: .0001 },
-    { readings: nebPoints, color: '#c6a4ff', symbol: 'NEB', axis: pearlUsd, format: pearlUsd, pad: .0001 },
   ].map(coin => ({ ...coin, readings: enabled.has(coin.symbol)
     ? coin.readings.filter(([time]) => time >= start && time <= end) : [] }));
   const missing = series.every(coin => coin.readings.length < 2);
@@ -241,15 +239,12 @@ function drawChart() {
     ctx.stroke();
   }
   const labels = [];
-  const secondaryPrices = series.slice(2).filter(coin => coin.readings.length >= 2)
-    .flatMap(coin => coin.readings.map(([, price]) => price));
-  const rightAxis = series.findIndex((coin, index) => index >= 2 && coin.readings.length >= 2);
   series.forEach((coin, index) => {
     const { readings } = coin;
     if (readings.length < 2) return;
     const leftAxis = index < 2;
     const paired = leftAxis && series[1 - index].readings.length >= 2;
-    const prices = leftAxis ? readings.map(([, price]) => price) : secondaryPrices;
+    const prices = readings.map(([, price]) => price);
     const low = Math.min(...prices);
     const high = Math.max(...prices);
     const pad = Math.max((high - low) * .1, coin.pad);
@@ -258,12 +253,10 @@ function drawChart() {
     const y = price => bottom - (price - min) / (max - min) * (bottom - top);
     ctx.fillStyle = coin.color;
     ctx.textAlign = leftAxis ? 'right' : 'left';
-    if (leftAxis || index === rightAxis) {
-      if (!leftAxis) ctx.fillStyle = '#aeabb4';
-      for (let i = 0; i < 4; i++) {
-        const price = max - i * (max - min) / 3;
-        ctx.fillText(coin.axis.format(price), leftAxis ? left - 8 : right + 8, y(price) + 4 + (paired ? (index ? 7 : -7) : 0));
-      }
+    if (!leftAxis) ctx.fillStyle = '#aeabb4';
+    for (let i = 0; i < 4; i++) {
+      const price = max - i * (max - min) / 3;
+      ctx.fillText(coin.axis.format(price), leftAxis ? left - 8 : right + 8, y(price) + 4 + (paired ? (index ? 7 : -7) : 0));
     }
     ctx.fillStyle = coin.color;
     ctx.strokeStyle = coin.color;
@@ -296,7 +289,7 @@ canvas.addEventListener('pointermove', event => {
 });
 canvas.addEventListener('pointerleave', () => { selected = null; drawChart(); });
 canvas.addEventListener('keydown', event => {
-  if (!(points.length || bchPoints.length || pearlPoints.length || nebPoints.length) || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  if (!(points.length || bchPoints.length || pearlPoints.length) || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
   event.preventDefault();
   const [start, end] = chartRange();
   const step = event.key === 'ArrowLeft' ? -3600 : 3600;
@@ -324,8 +317,7 @@ async function updateMarket() {
     points = market.prices;
     bchPoints = market.bch.prices;
     pearlPoints = market.pearl.prices;
-    nebPoints = market.neb.prices;
-    historyTimes = { BTC: market.historyAt, BCH: market.bch.historyAt, PRL: market.pearl.historyAt, NEB: market.neb.historyAt };
+    historyTimes = { BTC: market.historyAt, BCH: market.bch.historyAt, PRL: market.pearl.historyAt };
     showQuote(market, 'price', 'market-status', 'Kraken', usd, 150000);
     showQuote(market.bch, 'bch-price', 'bch-status', 'Kraken', usd, 150000);
     showQuote(market.pearl, 'pearl-price', 'pearl-status', 'Kryptex', pearlUsd, 20 * 60000);
