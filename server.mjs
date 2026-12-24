@@ -8,6 +8,7 @@ import { openNebWallet, openWallet, parseBitcoinAddress, parseNebAddress } from 
 const hour = 3600;
 const marketNews = createMarketNews();
 let market = { price: null, prices: [], quoteAt: null, historyAt: null,
+  bch: { price: null, prices: [], quoteAt: null, historyAt: null },
   pearl: { price: null, prices: [], quoteAt: null, historyAt: null },
   neb: { price: null, prices: [], quoteAt: null, historyAt: null } };
 
@@ -21,11 +22,26 @@ function pairData(reply) {
 async function refreshMarket(history = false) {
   const fetchMarket = query => readJson('https://api.kraken.com/0/public/' + query, 8000);
   const now = Math.floor(Date.now() / 1000);
-  const quote = fetchMarket('Ticker?pair=XBTUSD').then(result => {
-    const price = Number(pairData(result).c[0]);
-    if (!(price > 0 && Number.isFinite(price))) throw new Error('Invalid Bitcoin quote');
-    market = { ...market, price, quoteAt: Date.now() };
-  });
+  const jobs = [];
+  function trackKraken(pair, snapshot, update) {
+    jobs.push(fetchMarket('Ticker?pair=' + pair).then(result => {
+      const price = Number(pairData(result).c[0]);
+      if (!(price > 0 && Number.isFinite(price))) throw new Error('Invalid Kraken quote');
+      update({ price, quoteAt: Date.now() });
+    }));
+    if (history || !snapshot.historyAt) {
+      const since = Math.floor(now / hour) * hour - 72 * hour;
+      jobs.push(fetchMarket('OHLC?pair=' + pair + '&interval=60&since=' + (since - hour)).then(result => {
+        const prices = pairData(result).map(row => [Number(row[0]) + hour, Number(row[4])])
+          .filter(([closeAt, close]) => closeAt >= since && closeAt <= now && close > 0 && Number.isFinite(close))
+          .sort((a, b) => a[0] - b[0]);
+        if (prices.length < 2) throw new Error('Incomplete Kraken history');
+        update({ prices, historyAt: Date.now() });
+      }));
+    }
+  }
+  trackKraken('XBTUSD', market, patch => { market = { ...market, ...patch }; });
+  trackKraken('BCHUSD', market.bch, patch => { market.bch = { ...market.bch, ...patch }; });
   const readPearl = range => readJson(
     'https://pool.kryptex.com/api/v1/coin/prl/price/chart?time_range=' + range, 8000).then(kryptexUsdPrices);
   const pearlQuote = readPearl('day').then(prices => {
@@ -33,7 +49,7 @@ async function refreshMarket(history = false) {
     if (!latest) throw new Error('Kryptex returned no Pearl quote');
     market = { ...market, pearl: { ...market.pearl, price: latest[1], quoteAt: latest[0] * 1000 } };
   });
-  const jobs = [quote, pearlQuote];
+  jobs.push(pearlQuote);
   if (history || !market.neb.historyAt) {
     jobs.push(readJson('https://api.coingecko.com/api/v3/coins/neural-engine-byte/market_chart?vs_currency=usd&days=3', 8000)
       .then(data => {
@@ -43,16 +59,6 @@ async function refreshMarket(history = false) {
         const [quoteAt, price] = prices.at(-1);
         market = { ...market, neb: { price, prices, quoteAt: quoteAt * 1000, historyAt: Date.now() } };
       }));
-  }
-  if (history || !market.historyAt) {
-    const since = Math.floor(now / hour) * hour - 72 * hour;
-    jobs.push(fetchMarket('OHLC?pair=XBTUSD&interval=60&since=' + (since - hour)).then(result => {
-      const prices = pairData(result).map(row => [Number(row[0]) + hour, Number(row[4])])
-        .filter(([closeAt, close]) => closeAt >= since && closeAt <= now && close > 0 && Number.isFinite(close))
-        .sort((a, b) => a[0] - b[0]);
-      if (prices.length < 2) throw new Error('Incomplete Bitcoin history');
-      market = { ...market, prices, historyAt: Date.now() };
-    }));
   }
   if (history || !market.pearl.historyAt) {
     const since = Math.floor(now / hour) * hour - 72 * hour;

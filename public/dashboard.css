@@ -29,6 +29,7 @@ main { padding-block: 2rem 4rem; }
 .settings-card { margin-bottom: 1rem; padding: 1rem; }
 .settings-card form { margin-top: .9rem; }
 .settings-status:empty { display: none; }
+.bch { color: #87caff; }
 .bitcoin { color: #ffb558; }
 .pearl { color: #79ddd0; }
 .neb { color: #c6a4ff; }
