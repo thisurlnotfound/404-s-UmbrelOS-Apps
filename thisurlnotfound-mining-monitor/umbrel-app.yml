@@ -4,18 +4,18 @@ name: Mining Monitor
 tagline: Monitor your local Bitcoin miners
 icon: https://raw.githubusercontent.com/thisurlnotfound/404-s-UmbrelOS-Apps/master/thisurlnotfound-mining-monitor/icon.png
 category: bitcoin
-version: "1.0.1"
+version: "1.0.2"
 port: 3248
 description: >-
   Discover HarloOS and Avalon miners on your local network and follow their
   hashrate, ASIC and VR temperatures, accepted and rejected shares, all-time best share, pool connection, and online status. The dashboard
-  also shows the latest Kraken BTC/USD and BCH/USD quotes and three days of hourly prices.
+  also shows the latest Kraken BTC/USD, BCH/USD and PEARL/USD quotes and three days of hourly prices.
 developer: thisurlnotfound
 website: https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps
 repo: https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps
 support: https://github.com/thisurlnotfound/404-s-UmbrelOS-Apps/issues
 gallery: []
-releaseNotes: Removes the standalone NEB price from the market summary while retaining the NEB wallet and its USD value.
+releaseNotes: Uses Kraken for the Pearl price and three-day chart alongside Bitcoin and Bitcoin Cash.
 dependencies: []
 path: ""
 defaultUsername: ""

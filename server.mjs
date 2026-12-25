@@ -42,14 +42,7 @@ async function refreshMarket(history = false) {
   }
   trackKraken('XBTUSD', market, patch => { market = { ...market, ...patch }; });
   trackKraken('BCHUSD', market.bch, patch => { market.bch = { ...market.bch, ...patch }; });
-  const readPearl = range => readJson(
-    'https://pool.kryptex.com/api/v1/coin/prl/price/chart?time_range=' + range, 8000).then(kryptexUsdPrices);
-  const pearlQuote = readPearl('day').then(prices => {
-    const latest = prices.filter(([timestamp]) => timestamp <= now).at(-1);
-    if (!latest) throw new Error('Kryptex returned no Pearl quote');
-    market = { ...market, pearl: { ...market.pearl, price: latest[1], quoteAt: latest[0] * 1000 } };
-  });
-  jobs.push(pearlQuote);
+  trackKraken('PEARLUSD', market.pearl, patch => { market.pearl = { ...market.pearl, ...patch }; });
   if (history || !market.neb.historyAt) {
     jobs.push(readJson('https://api.coingecko.com/api/v3/coins/neural-engine-byte/market_chart?vs_currency=usd&days=3', 8000)
       .then(data => {
@@ -59,14 +52,6 @@ async function refreshMarket(history = false) {
         const [quoteAt, price] = prices.at(-1);
         market = { ...market, neb: { price, prices, quoteAt: quoteAt * 1000, historyAt: Date.now() } };
       }));
-  }
-  if (history || !market.pearl.historyAt) {
-    const since = Math.floor(now / hour) * hour - 72 * hour;
-    jobs.push(readPearl('week').then(rows => {
-      const prices = rows.filter(([timestamp]) => timestamp >= since && timestamp <= now);
-      if (prices.length < 2) throw new Error('Incomplete Pearl price history');
-      market = { ...market, pearl: { ...market.pearl, prices, historyAt: Date.now() } };
-    }));
   }
   for (const result of await Promise.allSettled(jobs)) {
     if (result.status === 'rejected') console.warn('Market update:', result.reason.message);
